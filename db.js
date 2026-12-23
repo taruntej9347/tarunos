@@ -1,0 +1,113 @@
+// Data layer: Supabase, plus a copy on this device so the site opens fast and a dropped connection loses nothing.
+// Every change is shown at once, put in an outbox, and sent. The outbox is emptied only after Supabase confirms.
+const sb = supabase.createClient(window.SUPABASE_URL, window.SUPABASE_KEY);
+const KEYS = { classes: ['id'], questions: ['id'], attempts: ['id'], health: ['day'], phone_events: ['at', 'app', 'event'], mains: ['id'], notes: ['id'], settings: ['key'], library: ['name', 'part'] };
+const LIVE = ['classes', 'attempts', 'health', 'phone_events', 'mains', 'notes', 'settings'];   // fetched at every start
+const state = Object.fromEntries(Object.keys(KEYS).map(t => [t, []]));
+const rowKey = (t, r) => KEYS[t].map(k => r[k]).join('|');
+let uid = '', unsent = 0, sendError = '';
+
+// ---------- device copy (IndexedDB, or plain memory where the browser blocks it) ----------
+const mem = new Map();
+const idb = new Promise(ok => { try { const r = indexedDB.open('tarun-os', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => ok(null) } catch { ok(null) } });
+async function dev(mode, fn) {
+  const d = await idb; if (!d) return null;
+  return new Promise((ok, no) => { const t = d.transaction('kv', mode), q = fn(t.objectStore('kv')); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error) });
+}
+const devGet = async k => (await dev('readonly', s => s.get(k)).catch(() => null)) ?? mem.get(k);
+const devSet = async (k, v) => { mem.set(k, v); await dev('readwrite', s => s.put(v, k)).catch(() => {}) };
+const devDel = async k => { mem.delete(k); await dev('readwrite', s => s.delete(k)).catch(() => {}) };
+async function devList(prefix) {
+  const all = new Map([...mem].filter(([k]) => k.startsWith(prefix)));
+  const range = IDBKeyRange.bound(prefix, prefix + '\uffff'), keys = await dev('readonly', s => s.getAllKeys(range)).catch(() => []) || [], vals = await dev('readonly', s => s.getAll(range)).catch(() => []) || [];
+  keys.forEach((k, i) => all.set(k, vals[i])); return [...all];
+}
+async function devClear() { mem.clear(); await dev('readwrite', s => s.clear()).catch(() => {}) }
+
+// ---------- reading ----------
+async function fetchAll(table, shape = q => q) {
+  const out = [], size = 1000;
+  for (let from = 0; ; from += size) {
+    let q = shape(sb.from(table).select('*')); for (const k of KEYS[table]) q = q.order(k);
+    const { data, error } = await q.range(from, from + size - 1); if (error) throw error;
+    for (const r of data) { delete r.user_id; out.push(r) }
+    if (data.length < size) return out;
+  }
+}
+const cached = t => uid + ':table:' + t;
+async function loadCached() { let any = false; for (const t of [...LIVE, 'questions']) { const r = await devGet(cached(t)); if (r) { state[t] = r; any = true } } await applyOutbox(); return any }
+async function loadLive() {
+  await flush();
+  const since = new Date(Date.now() - 45 * 864e5).toISOString();
+  const got = await Promise.all(LIVE.map(t => fetchAll(t, t === 'phone_events' ? q => q.gte('at', since) : undefined)));
+  LIVE.forEach((t, i) => { state[t] = got[i] });
+  await applyOutbox();
+  LIVE.forEach(t => devSet(cached(t), state[t]));
+  const v = kv('questions-version', 0);
+  if (!state.questions.length || await devGet(uid + ':qv') !== v) await loadQuestions(v);
+}
+async function loadQuestions(v = kv('questions-version', 0)) { state.questions = await fetchAll('questions'); await applyOutbox(); await devSet(cached('questions'), state.questions); await devSet(uid + ':qv', v) }
+
+// ---------- writing ----------
+function place(t, row, gone) { const k = rowKey(t, row), i = state[t].findIndex(r => rowKey(t, r) === k); if (gone) { if (i >= 0) state[t].splice(i, 1) } else if (i >= 0) state[t][i] = { ...state[t][i], ...row }; else state[t].push(row) }
+async function applyOutbox() { for (const [, o] of await devList(uid + ':out:')) place(o.table, o.row, o.gone) }
+async function queue(table, row, gone) {
+  place(table, row, gone);
+  const k = uid + ':out:' + table + ':' + rowKey(table, row), old = await devGet(k);
+  await devSet(k, { table, gone, row: old && !old.gone && !gone ? { ...old.row, ...row } : row, stamp: Date.now() + Math.random() });
+  devSet(cached(table), state[table]); unsent++; flush().then(() => unsent && !sendError && flush());
+}
+const put = (t, row) => queue(t, row, false), del = (t, row) => queue(t, row, true);
+let sendingNow = null;
+const flush = () => sendingNow ??= send().finally(() => { sendingNow = null });
+async function send() {
+  if (!uid) return; sendError = ''; let list;
+  while ((list = await devList(uid + ':out:')).length && !sendError) {          // look again after each round: something may have been added meanwhile
+    for (const [k, o] of list) {
+      try {
+        let q = o.gone ? sb.from(o.table).delete() : sb.from(o.table).upsert(o.row, { onConflict: 'user_id,' + KEYS[o.table].join(',') });
+        if (o.gone) for (const c of KEYS[o.table]) q = q.eq(c, o.row[c]);
+        const { error } = await q; if (error) { sendError = error.message || 'No connection'; continue }
+        if ((await devGet(k))?.stamp === o.stamp) await devDel(k);              // changed while sending: keep it for the next round
+      } catch (e) { sendError = e.message || 'No connection' }
+    }
+  }
+  unsent = list.length; if (sendError) unsent = (await devList(uid + ':out:')).length; window.onSync?.();
+}
+addEventListener('online', () => flush());
+document.addEventListener('visibilitychange', () => { if (!document.hidden && unsent) flush() });
+
+// ---------- small synced values ----------
+const kv = (k, d) => state.settings.find(r => r.key === k)?.value ?? d;
+const setKv = (k, value) => put('settings', { key: k, value });
+// Things that belong to this device only: filters, colour mode, the quiz in progress.
+const local = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('tarun-os-' + k)) ?? d } catch { return d } },
+  set(k, v) { try { localStorage.setItem('tarun-os-' + k, JSON.stringify(v)) } catch {} }
+};
+const DEVICE = ['filters', 'run', 'mode'];
+const store = { get: (k, d) => DEVICE.includes(k) ? local.get(k, d) : kv(k, d), set: (k, v) => DEVICE.includes(k) ? local.set(k, v) : setKv(k, v) };
+
+// ---------- the library: big compressed files, fetched once and kept on the device ----------
+const lib = {};
+async function library(name) {
+  if (lib[name]) return lib[name];
+  const v = kv('library-version', 0), k = uid + ':lib:' + name; let text = null; const had = await devGet(k);
+  if (had && had.v === v) text = had.text;
+  else {
+    const rows = (await fetchAll('library', q => q.eq('name', name))).sort((a, b) => a.part - b.part); if (!rows.length) return null;
+    const bin = Uint8Array.from(atob(rows.map(r => r.body).join('')), c => c.charCodeAt(0));
+    text = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); devSet(k, { v, text });
+  }
+  return lib[name] = name === 'cadre' ? text : JSON.parse(text);
+}
+
+// ---------- importing ----------
+// Existing rows are left alone, so importing twice, or after you have edited something, never overwrites your work.
+async function importRows(table, rows, tell) {
+  const size = table === 'library' ? 1 : 400;
+  for (let i = 0; i < rows.length; i += size) {
+    const { error } = await sb.from(table).upsert(rows.slice(i, i + size), { onConflict: 'user_id,' + KEYS[table].join(','), ignoreDuplicates: true });
+    if (error) throw new Error(table + ': ' + error.message); tell?.(Math.min(rows.length, i + size), rows.length);
+  }
+}
