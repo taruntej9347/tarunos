@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sleep</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sleep"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0908"><meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="sleep-icon.png"><link rel="icon" href="sleep-icon.png"><link rel="manifest" href="sleep.json">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{background:#0a0908;color-scheme:dark}
+body{margin:0;min-height:100vh;min-height:100dvh;color:#fff3e6;font:17px/1.45 Outfit,system-ui,sans-serif;overflow-x:hidden;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid #ffd9a0;outline-offset:4px}
+.sky,.stars,.hills{position:fixed;inset:0;pointer-events:none}
+.sky{transition:opacity 1.6s ease}
+.night{background:linear-gradient(#07080c,#120d0b 48%,#4a1e0b 86%)}
+.dawn{background:linear-gradient(#24100b,#6b250e 36%,#b04414 66%,#ff9d4d 88%);opacity:0}
+body.day .dawn{opacity:1}
+.stars{transition:opacity 1.6s}body.day .stars{opacity:0}
+.stars circle{fill:#ffeeda}.stars .tw{animation:tw 4s ease-in-out infinite alternate}@keyframes tw{to{opacity:.15}}
+.hills{top:auto;height:27vh;width:100%}.hills .a{fill:#2a130a;transition:fill 1.6s}.hills .b{fill:#0a0705}.day .hills .a{fill:#7a2d10}
+main{position:relative;min-height:100vh;min-height:100dvh;max-width:480px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) 22px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;text-align:center}
+.seg{display:flex;background:#0006;border-radius:24px;padding:4px}.seg button{border:0;background:none;border-radius:20px;min-height:44px;padding:0 20px;font-size:15px}.seg [aria-pressed=true]{background:#fff3e6;color:#24100b;font-weight:600}
+.clock{font-size:clamp(58px,19vw,86px);font-weight:300;line-height:1;margin:clamp(18px,4.5vh,40px) 0 6px;font-variant-numeric:tabular-nums}.clock small{font-size:.3em;margin-left:.2em}
+h1{font-size:25px;font-weight:500;margin:0}
+.orbit{flex:1;display:grid;place-items:center;width:100%;min-height:270px}
+.orb{position:relative;width:min(54vw,214px);aspect-ratio:1;border-radius:50%;border:0;color:#2a1408;display:grid;place-content:center;gap:2px;transform:translateY(26px);transition:transform 1.4s cubic-bezier(.2,.8,.2,1),box-shadow 1.4s,background 1s;background:radial-gradient(circle at 36% 30%,#fff6e4,#ffdca6 55%,#f3b868);box-shadow:0 0 50px #ffcf8a55,0 0 130px #ff9a4a33;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.orb::before,.orb::after{content:"";position:absolute;border-radius:50%;background:#d99a4c38;transition:opacity 1s}.orb::before{width:19%;height:19%;left:66%;top:17%}.orb::after{width:12%;height:12%;left:17%;top:66%}
+.day .orb{background:radial-gradient(circle at 50% 42%,#fff4cf,#ffcf55 55%,#ff9d2e);box-shadow:0 0 60px #ffd27a99,0 0 170px #ffb04a77;transform:translateY(20px)}.day .orb::before,.day .orb::after{opacity:0}
+.orb:active{transform:translateY(30px) scale(.95);transition-duration:.12s}
+.orb.on,.day .orb.on{transform:none;box-shadow:0 0 80px #ffd28fa8,0 0 210px #ffab5a7a}
+.orb b{font-size:25px;font-weight:600;line-height:1.15}.orb span{font-size:15px}.orb svg{margin:0 auto 4px}
+.ring{position:absolute;inset:0;border-radius:50%;border:2px solid #ffe2b5;opacity:0;pointer-events:none}.go .ring{animation:ring 1.5s ease-out}.go .ring+.ring{animation-delay:.25s}@keyframes ring{0%{opacity:.8;transform:scale(1)}to{opacity:0;transform:scale(2.1)}}
+.say{min-height:54px;font-size:18px;margin:0 0 12px;text-wrap:balance}
+.acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;min-height:46px;margin-bottom:16px}
+.pill{position:relative;border:1px solid #fff3e640;background:#0a0705b3;border-radius:24px;min-height:46px;padding:0 14px;font-size:15px;display:inline-flex;align-items:center;text-decoration:none;color:#fff3e6}.pill input::-webkit-calendar-picker-indicator{display:none}.pill input{border:0;background:none;padding:0 0 0 8px;min-height:42px;font-size:16px}
+.week{width:100%;background:#140c08;border-radius:24px;padding:16px 16px 12px}.week p{display:flex;justify-content:space-between;margin:0 0 12px;font-size:15px}.week p b{font-weight:600}
+.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:92px;align-items:end}.bars div{display:grid;justify-items:center;gap:4px;font-size:13px;color:#d9c3b0}.bars i{display:block;width:100%;max-width:30px;border-radius:8px;background:#ff7336}.bars i.lo{background:#ffb938}.bars i.no{background:#fff3e61f}
+.home{color:#fff3e6;margin-top:12px;font-size:15px;min-height:40px;display:inline-flex;align-items:center;text-underline-offset:4px}
+form{margin:auto 0;width:100%;background:#0a0705d9;border-radius:28px;padding:26px 22px;text-align:left}form h1{margin-bottom:16px}form label{display:block;margin-bottom:6px}form input{width:100%;min-height:52px;border-radius:16px;border:1px solid #fff3e640;background:#241712;padding:0 16px;font-size:17px}form button{width:100%;min-height:52px;border:0;border-radius:26px;background:#ff7336;color:#1c0d05;font-weight:600;margin-top:14px}form p{color:#ffb3a5;margin:12px 0 0}
+@media(max-height:690px){.orbit{min-height:220px}.orb{width:172px}.clock{font-size:54px;margin-top:14px}.bars{height:70px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="sky night"></div><div class="sky dawn"></div>
+<svg class="stars" width="100%" height="100%" aria-hidden="true"></svg>
+<svg class="hills" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="M0 92C50 52 92 66 140 92s92 30 140-12 88-30 120-8V200H0z"/><path class="b" d="M0 146c60-34 116-30 172-4s138 18 228-26v84H0z"/></svg>
+<main>
+  <form id="in" hidden><h1>Open Sleep</h1><input id="user" autocomplete="username" readonly hidden><label for="pass">Passcode</label><input id="pass" type="password" autocomplete="current-password" required><button>Open</button><p id="bad" role="alert" hidden></p></form>
+  <div id="app" hidden style="display:contents">
+    <div class="seg" role="group" aria-label="Choose"><button data-m="sleep">Night</button><button data-m="wake">Morning</button></div>
+    <div class="clock" id="clock"></div><h1 id="hi"></h1>
+    <div class="orbit"><button class="orb" id="orb"><i class="ring"></i><i class="ring"></i><span id="face"></span></button></div>
+    <p class="say" id="say" role="status"></p><div class="acts" id="acts"></div>
+    <section class="week" id="week" aria-label="Sleep, last 7 nights"></section><a class="home" href="./#health">Open Tarun OS</a>
+  </div>
+</main>
+<script src="supabase.js"></script><script src="config.js"></script><script src="db.js"></script><script src="sleep.js"></script>
+</body>
+</html>
