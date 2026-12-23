@@ -1,0 +1,83 @@
+{
+ "at": "2026-12-24T00:07:36+05:30",
+ "sources": [
+  {
+   "s": "PIB",
+   "u": "https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3",
+   "state": "ok",
+   "new": 20
+  },
+  {
+   "s": "RBI",
+   "u": "https://www.rbi.org.in/pressreleases_rss.xml",
+   "state": "ok",
+   "new": 0
+  },
+  {
+   "s": "The Hindu",
+   "u": "https://www.thehindu.com/news/national/feeder/default.rss",
+   "state": "ok",
+   "new": 56
+  },
+  {
+   "s": "The Hindu",
+   "u": "https://www.thehindu.com/news/international/feeder/default.rss",
+   "state": "ok",
+   "new": 59
+  },
+  {
+   "s": "The Hindu editorial",
+   "u": "https://www.thehindu.com/opinion/editorial/feeder/default.rss",
+   "state": "ok",
+   "new": 8
+  },
+  {
+   "s": "The Hindu opinion",
+   "u": "https://www.thehindu.com/opinion/lead/feeder/default.rss",
+   "state": "ok",
+   "new": 6
+  },
+  {
+   "s": "The Hindu",
+   "u": "https://www.thehindu.com/business/feeder/default.rss",
+   "state": "ok",
+   "new": 54
+  },
+  {
+   "s": "The Hindu",
+   "u": "https://www.thehindu.com/sci-tech/feeder/default.rss",
+   "state": "ok",
+   "new": 50
+  },
+  {
+   "s": "Indian Express",
+   "u": "https://indianexpress.com/section/india/feed/",
+   "state": "no answer",
+   "new": 0
+  },
+  {
+   "s": "Indian Express explained",
+   "u": "https://indianexpress.com/section/explained/feed/",
+   "state": "no answer",
+   "new": 0
+  },
+  {
+   "s": "Indian Express editorial",
+   "u": "https://indianexpress.com/section/opinion/editorials/feed/",
+   "state": "no answer",
+   "new": 0
+  },
+  {
+   "s": "Down To Earth",
+   "u": "https://www.downtoearth.org.in/feed",
+   "state": "empty",
+   "new": 0
+  },
+  {
+   "s": "Mongabay India",
+   "u": "https://india.mongabay.com/feed/",
+   "state": "ok",
+   "new": 9
+  }
+ ]
+}
