@@ -37,8 +37,8 @@ function streak() {
 // ---------- revision, mistakes, plan ----------
 function dueList() {
   const S = study(), t0 = today(), done = kv('rev', {}), out = [], last = {};
-  for (const x of S.L) { const n = x[4] || x[3]; last[n] = { n, sub: x[3], d: x[0] } }
-  for (const x of Object.values(last)) for (const g of [1, 7, 30]) { const w = plus(from(x.d), g), k = x.n + '|' + x.d + '|' + g; if (!done[k] && dd(w, t0) >= -7) { out.push({ k, title: x.n, sub: x.sub === x.n ? 'Class notes' : x.sub, g, w, kind: 'Topic' }); break } }
+  for (const x of S.L) { const n = x[4] || x[3]; last[n] = { n, sub: x[3], d: x[0], id: x[9] } }
+  for (const x of Object.values(last)) for (const g of [1, 7, 30]) { const w = plus(from(x.d), g), k = x.n + '|' + x.d + '|' + g; if (!done[k] && dd(w, t0) >= -7) { out.push({ k, title: x.n, sub: x.sub === x.n ? 'Class notes' : x.sub, g, w, kind: 'Topic', subs: covText(x.id, 8) }); break } }
   for (const a of attempts) { const ids = Object.keys(a.ans).filter(i => a.ans[i] && byId[i] && a.ans[i] !== byId[i].a); if (!ids.length) continue; for (const g of [1, 7, 30]) { const w = plus(new Date(a.end), g), k = a.id + '|' + g; if (!done[k] && dd(w, t0) >= -7) { out.push({ k, title: pl(ids.length, 'question') + ' you got wrong', sub: 'From your ' + nice(new Date(a.end)) + ' attempt', g, w, kind: 'Quiz', ids }); break } } }
   return out.sort((a, b) => a.w - b.w);
 }
@@ -52,7 +52,7 @@ const topicName = k => k.slice(k.indexOf('/') + 1);
 const weakest = () => group(q => q.subject + '/' + q.topic).filter(x => x.wrong && !x.k.startsWith('Current affairs')).sort((a, b) => a.acc - b.acc || b.n - a.n);
 function planItems() {
   const S = study(), cur = currentMod(S), due = dueList().filter(x => dd(x.w, new Date()) <= 0), weak = weakest()[0], l = [], logged = S.L.filter(x => x[0] === iso(new Date())).length;
-  if (cur) l.push({ k: 'class', t: `Watch class ${nextClass(cur)} of ${cur.name}`, s: `${logged} of ${S.G.classes} classes logged today`, m: 180, go: 'log', b: 'Log it' });
+  if (cur) l.push({ k: 'class', t: `Watch class ${nextClass(cur)} of ${cur.name}`, s: `${(T => T ? 'Next topic: ' + T.n + '. ' : '')(nextTopic(cur.code))}${logged} of ${S.G.classes} classes logged today`, m: 180, go: 'log', b: 'Log it' });
   if (due.length) l.push({ k: 'rev', t: `Revise ${pl(due.length, 'item')} due today`, s: due.slice(0, 2).map(x => x.title).join(', '), m: 40, go: 'revision', b: 'Open' });
   l.push({ k: 'quiz', t: weak ? '10-question quiz, starting with ' + topicName(weak.k) : '10-question mixed quiz', s: weak ? `Your accuracy there is ${weak.acc}%` : 'From every subject, to see where you stand', m: 20, quiz: 1, b: 'Start' });
   l.push({ k: 'news', t: "Read today's newspapers", s: 'The Hindu and The Indian Express', m: 90, go: 'news', b: 'Open' });

@@ -46,7 +46,7 @@ async function importTracker(file) {
 async function backup() {
   try {
     say('Preparing your backup…'); await loadScript('xlsx.js'); const w = XLSX.utils.book_new(), add = (n, r) => XLSX.utils.book_append_sheet(w, XLSX.utils.json_to_sheet(r.length ? r : [{ empty: '' }]), n), cut = v => typeof v === 'string' ? v.slice(0, 32000) : v, flat = r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, cut(v && typeof v === 'object' ? JSON.stringify(v) : v)]));
-    add('Classes', [...state.classes].sort((a, b) => a.day < b.day ? -1 : 1).map(flat)); add('Attempts', state.attempts.map(({ answers, ...r }) => r));
+    add('Classes', [...state.classes].sort((a, b) => a.day < b.day ? -1 : 1).map(r => flat({ ...r, sub_topics: covText(r.id, 999) }))); add('Attempts', state.attempts.map(({ answers, ...r }) => r));
     add('Answers', attempts.flatMap(a => Object.entries(a.ans).map(([id, p]) => { const q = byId[id] || {}; return { attempt: a.id, date: iso(new Date(a.end)), question: id, subject: q.subject, topic: q.topic, year: q.year, pdf_page: q.page, picked: p, correct: q.a, result: !p ? 'Skipped' : p === q.a ? 'Correct' : 'Wrong' } })));
     add('Health', state.health.map(flat)); add('Mains', state.mains.map(flat)); add('Notes', state.notes.map(flat)); add('Phone', (await fetchAll('phone_events')).map(flat)); add('Settings', state.settings.map(flat)); add('Questions', state.questions.map(flat));
     XLSX.writeFile(w, `Tarun OS backup ${iso(new Date())}.xlsx`); say('Backup downloaded.');

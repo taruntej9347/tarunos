@@ -63,7 +63,7 @@ document.addEventListener('click', e => {
   if (d.why) { UI.why = d.why; UI.misN = 15; return drawPage() }
   if (d.more) { if (d.more === 'reg') RU.n += 60; else UI[d.more] += 30; const y = scrollY; drawPage(); return scrollTo(0, y) }
   if ('edit' in d) { UI.edit = d.edit; drawPage(); return scrollTo({ top: 0 }) }
-  if (d.delclass) return sure('Delete this class?', 'It is removed from your log, pace and syllabus.', 'Delete', () => { del('classes', { id: d.delclass }); UI.edit = ''; drawPage() });
+  if (d.delclass) return sure('Delete this class?', 'It is removed from your log, pace and syllabus.', 'Delete', () => { del('classes', { id: d.delclass }); if (covOf(d.delclass)) setKv('cov-' + d.delclass, {}); UI.edit = ''; drawPage() });
   if (d.del) return sure('Delete this?', 'It cannot be brought back.', 'Delete', () => { del(d.del, { id: d.id }); drawPage() });
   if (d.untask) { setKv('tasks', kv('tasks', []).filter(x => x.k !== d.untask)); return now === 'home' ? drawHome() : drawPage() }
   if (d.go && !b.closest('#home')) show(d.go);
@@ -94,8 +94,9 @@ document.addEventListener('submit', e => {
     const ed = UI.edit, m = study().mods.find(x => x.code === v('l-mod')), no = +v('l-no'); if (!m) return msg('Import your syllabus in Settings first.');
     if (!ed && (no < m.start || no > m.end)) return msg(`${m.name} runs from class ${m.start} to ${m.end}. Please check the class number.`);
     if (!ed && state.classes.some(r => r.id === 'c' + no)) return msg(`Class ${no} is already in your log. Use Edit in the list below to change it.`);
-    put('classes', { ...(ed ? {} : { id: 'c' + no, class_no: no, module: m.code, subject: m.name }), ...(ed ? state.classes.find(r => r.id === ed) : {}), day: v('l-date'), topic: v('l-topic'), hours: +v('l-hrs') || 0, running: $('l-run').checked, short: $('l-sh').checked, mastered: $('l-ma').checked });
-    UI.edit = ''; drawPage(); drawGoal(); msg(ed ? 'Changes saved.' : 'Class saved. Your pace, syllabus and revision are updated too.');
+    const id = ed || 'c' + no, topic = savePicked(id, v('l-topic')), chain = ed && UI.logMod === 'none', nx = chain && bare(), nextId = nx && (nx.find(r => r.class_no > no && r.id !== ed) || nx.find(r => r.id !== ed))?.id;
+    put('classes', { ...(ed ? {} : { id: 'c' + no, class_no: no, module: m.code, subject: m.name }), ...(ed ? state.classes.find(r => r.id === ed) : {}), day: v('l-date'), topic, hours: +v('l-hrs') || 0, running: $('l-run').checked, short: $('l-sh').checked, mastered: $('l-ma').checked });
+    UI.edit = nextId || ''; drawPage(); if (chain) scrollTo(0, 0); drawGoal(); msg(nextId ? `Class ${no} saved. ${pl(bare().length, 'class')} left.` : ed ? 'Changes saved.' : 'Class saved. Your pace, syllabus and revision are updated too.');
   }
   if (f === 'health-form') { const n = i => v(i) === '' ? null : +v(i), day = v('h-d'); if (!v('h-b') !== !v('h-w')) return msg('Please fill in both the time you slept and the time you woke up.'); put('health', { day, bed: v('h-b') || null, wake: v('h-w') || null, steps: n('h-s') === null ? null : Math.round(n('h-s')), water: n('h-g'), exercise: n('h-e') }); drawPage(); msg('Saved. Your dashboard and tonight’s bedtime are updated.') }
   if (f === 'mains-form') { if (+v('m-m') > +v('m-o')) return; put('mains', { id: newId('m'), day: v('m-d'), paper: v('m-p'), question: v('m-q'), words: +v('m-w') || 0, marks: +v('m-m'), out_of: +v('m-o') || 10, feedback: v('m-f') }); drawPage() }
