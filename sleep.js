@@ -24,12 +24,18 @@ function draw() {
   el('say').textContent = s;
   el('acts').innerHTML = got ? `<label class="pill">Change<input type="time" id="fix" value="${got}" aria-label="Correct the time"></label>${before ? '<button class="pill" id="undo">Undo</button>' : ''}${night ? '' : '<a class="pill" href="./#plan">Today’s plan</a>'}` : '';
   const days = Array.from({ length: 7 }, (_, i) => { const x = new Date(); x.setDate(x.getDate() - 6 + i); const h = row(ymd(x)); return [x, h.bed && h.wake ? len(h.bed, h.wake) : 0] }), had = days.filter(x => x[1]), max = Math.max(goal * 60, ...had.map(x => x[1]));
+  { const x = new Date(), m = x.getMonth(), v = VERSES[Math.round((Date.UTC(2027, m, m === 1 ? Math.min(28, x.getDate()) : x.getDate()) - Date.UTC(2027, 0, 1)) / 864e5)]; el('verse').hidden = night || !got; el('verse').innerHTML = ''; el('verse').append(v[1], Object.assign(document.createElement('b'), { textContent: v[0] })) }
   el('week').innerHTML = `<p><span>Last 7 nights</span><b>${had.length ? 'Average ' + dur(Math.round(had.reduce((a, x) => a + x[1], 0) / had.length)) : 'No nights logged yet'}</b></p><div class="bars">${days.map(([x, m]) => `<div title="${m ? dur(m) : 'Not logged'}">${m ? (m / 60).toFixed(1) : '–'}<i class="${m ? m < goal * 60 ? 'lo' : '' : 'no'}" style="height:${m ? Math.max(8, m / max * (innerHeight < 690 ? 28 : 46)) : 6}px"></i>${x.toLocaleDateString('en-IN', { weekday: 'narrow' })}</div>`).join('')}</div>`;
 }
-async function save(v) { await put('health', { day: dayFor(mode), [col(mode)]: v }); draw() }
+async function save(v, tap) { await put('health', { day: dayFor(mode), [col(mode)]: v }); if (tap && mode === 'sleep') await endDay().catch(() => {}); draw() }
+// Going to bed also ends whatever is running on the My Day screen.
+async function endDay() {
+  const { data } = await sb.from('activities').select('*').is('end_at', null), here = (await devGet(cached('activities')) || []).filter(r => !r.end_at), t = Date.now(); state.activities = await devGet(cached('activities')) || [];
+  for (const r of data || here) { const { user_id, ...x } = r; if (t >= Date.parse(x.start_at)) await put('activities', { ...x, end_at: new Date(t).toISOString() }) }
+}
 el('orb').onclick = async () => {
   const r = row(dayFor(mode)); if (r[col(mode)]) return;                                       // already logged: a second tap changes nothing
-  before = { day: dayFor(mode), k: col(mode) }; const o = el('orb'); o.classList.remove('go'); void o.offsetWidth; o.classList.add('go'); navigator.vibrate?.(30); await save(hhmm(new Date()));
+  before = { day: dayFor(mode), k: col(mode) }; const o = el('orb'); o.classList.remove('go'); void o.offsetWidth; o.classList.add('go'); navigator.vibrate?.(30); await save(hhmm(new Date()), true);
 };
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>My Day</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My Day"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0c0a09"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<link rel="apple-touch-icon" href="day-icon.png"><link rel="icon" href="day-icon.png"><link rel="manifest" href="day.json">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="extra.css">
+<style>
+body{-webkit-tap-highlight-color:transparent}main{max-width:560px;padding:calc(14px + env(safe-area-inset-top)) 16px calc(110px + env(safe-area-inset-bottom))}button{touch-action:manipulation}
+.d-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}.d-top h1{font-size:30px;margin:0}.d-top a{color:var(--link);min-height:44px;display:inline-flex;align-items:center}
+h3{font-size:15px;font-weight:500;color:var(--soft);margin:22px 0 8px}.a-tile{background:var(--bg)}.d-list{margin-top:26px}.d-list .hd2 h2{font-size:20px}
+.d-tabs{position:fixed;z-index:4;left:0;right:0;bottom:0;display:flex;gap:6px;justify-content:center;padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:var(--side)}.d-tabs button{flex:1;max-width:260px;min-height:52px;border:0;border-radius:18px;background:none;color:#e9d9cd;font-weight:600;font-size:16px}.d-tabs [aria-pressed=true]{background:var(--form);color:#1c0d05}
+.d-cat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.d-sum{border-radius:24px;padding:20px;background:linear-gradient(135deg,#7a2e0e,#33150a 62%);color:#fff3e6;margin-bottom:6px}.d-sum b{display:block;font-size:44px;font-weight:300;line-height:1.1}.d-sum .track{background:#1d0d08;margin:12px 0 8px}.d-sum .track i{background:#ffb938}.d-sum p{margin:0}
+.d-msg{position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:var(--ink);color:var(--page);border-radius:22px;padding:12px 20px;font-weight:500;width:max-content;max-width:calc(100vw - 32px);text-align:center}.d-msg a{color:inherit}
+#login{margin-top:16vh}
+</style>
+</head>
+<body>
+<main>
+  <section id="login" hidden><h1>My Day</h1><form id="login-form"><input id="user" autocomplete="username" readonly hidden><label for="pass">Passcode</label><input id="pass" type="password" autocomplete="current-password" required><button class="btn go">Open</button><p class="err" id="bad" role="alert" style="margin-top:12px"></p></form></section>
+  <div id="view"></div>
+</main>
+<div class="d-msg" id="toast" role="status" hidden></div>
+<nav class="d-tabs" id="tabs" hidden aria-label="Screens"><button data-tab="day">My day</button><button data-tab="money">Money</button></nav>
+<script src="supabase.js"></script><script src="config.js"></script><script src="db.js"></script><script src="study.js"></script><script src="act.js"></script><script src="money.js"></script><script src="day.js"></script>
+</body>
+</html>

@@ -39,6 +39,7 @@ h1{font-size:25px;font-weight:500;margin:0}
 .pill{position:relative;border:1px solid #fff3e640;background:#0a0705b3;border-radius:24px;min-height:46px;padding:0 14px;font-size:15px;display:inline-flex;align-items:center;text-decoration:none;color:#fff3e6}.pill input::-webkit-calendar-picker-indicator{display:none}.pill input{border:0;background:none;padding:0 0 0 8px;min-height:42px;font-size:16px}
 .week{width:100%;background:#140c08;border-radius:24px;padding:16px 16px 12px}.week p{display:flex;justify-content:space-between;margin:0 0 12px;font-size:15px}.week p b{font-weight:600}
 .bars{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:92px;align-items:end}.bars div{display:grid;justify-items:center;gap:4px;font-size:13px;color:#d9c3b0}.bars i{display:block;width:100%;max-width:30px;border-radius:8px;background:#ff7336}.bars i.lo{background:#ffb938}.bars i.no{background:#fff3e61f}
+.verse{margin:0 0 16px;padding:18px;border-radius:24px;background:#140c08;font-size:18px;line-height:1.4;width:100%}.verse b{display:block;margin-top:8px;font-size:15px;color:#ffc98a;font-weight:500}
 .home{color:#fff3e6;margin-top:12px;font-size:15px;min-height:40px;display:inline-flex;align-items:center;text-underline-offset:4px}
 form{margin:auto 0;width:100%;background:#0a0705d9;border-radius:28px;padding:26px 22px;text-align:left}form h1{margin-bottom:16px}form label{display:block;margin-bottom:6px}form input{width:100%;min-height:52px;border-radius:16px;border:1px solid #fff3e640;background:#241712;padding:0 16px;font-size:17px}form button{width:100%;min-height:52px;border:0;border-radius:26px;background:#ff7336;color:#1c0d05;font-weight:600;margin-top:14px}form p{color:#ffb3a5;margin:12px 0 0}
 @media(max-height:690px){.orbit{min-height:220px}.orb{width:172px}.clock{font-size:54px;margin-top:14px}.bars{height:70px}}
@@ -56,9 +57,10 @@ form{margin:auto 0;width:100%;background:#0a0705d9;border-radius:28px;padding:26
     <div class="clock" id="clock"></div><h1 id="hi"></h1>
     <div class="orbit"><button class="orb" id="orb"><i class="ring"></i><i class="ring"></i><span id="face"></span></button></div>
     <p class="say" id="say" role="status"></p><div class="acts" id="acts"></div>
+    <blockquote class="verse" id="verse" hidden></blockquote>
     <section class="week" id="week" aria-label="Sleep, last 7 nights"></section><a class="home" href="./#health">Open Tarun OS</a>
   </div>
 </main>
-<script src="supabase.js"></script><script src="config.js"></script><script src="db.js"></script><script src="sleep.js"></script>
+<script src="supabase.js"></script><script src="config.js"></script><script src="db.js"></script><script src="verses.js"></script><script src="sleep.js"></script>
 </body>
 </html>

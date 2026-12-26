@@ -1,5 +1,5 @@
 // The shell: signing in, moving between pages, and every button that is not part of the quiz.
-const GROUPS = { prelims: [['practice', 'Practice'], ['years', 'Year papers'], ['mock', 'Mock test'], ['mistakes', 'Mistakes']], stats: [['pace', 'Pace'], ['ready', 'Readiness'], ['analysis', 'Quiz'], ['day', 'My day'], ['week', 'Weekly report']], tools: [['calc', 'Prelims calculator'], ['stand', 'Where would I stand?'], ['cadre', 'Cadre simulation']], register: [['reg', 'Overview'], ['explorer', 'Explorer'], ['stages', 'Exam stages'], ['repeats', 'Repeat rankers']] };
+const GROUPS = { prelims: [['practice', 'Practice'], ['years', 'Year papers'], ['mock', 'Mock test'], ['mistakes', 'Mistakes']], stats: [['pace', 'Pace'], ['ready', 'Readiness'], ['analysis', 'Quiz'], ['day', 'Phone time'], ['week', 'Weekly report']], tools: [['calc', 'Prelims calculator'], ['stand', 'Where would I stand?'], ['cadre', 'Cadre simulation']], plan: [['myday', 'My day'], ['plan', "Today's plan"]], money: [['money', 'Overview'], ['mlist', 'Entries'], ['mplan', 'Budgets and goals'], ['myear', 'The year'], ['macc', 'Accounts']], register: [['reg', 'Overview'], ['explorer', 'Explorer'], ['stages', 'Exam stages'], ['repeats', 'Repeat rankers']] };
 const SECTIONS = ['login', 'home', 'years', 'practice', 'quiz', 'result', 'analysis', 'page'];
 const groupOf = v => ['quiz', 'result'].includes(v) ? 'prelims' : Object.keys(GROUPS).find(g => GROUPS[g].some(x => x[0] === v)) || v;
 let now = 'login', paceRO;
@@ -7,6 +7,7 @@ let now = 'login', paceRO;
 function show(v) {
   if (v !== now) UI.edit = '';
   now = v; for (const s of SECTIONS) $(s).hidden = s !== (VIEW[v] ? 'page' : v);
+  $(v === 'home' ? 'page' : 'home').innerHTML = '';                                          // only one calendar on the page at a time
   clearInterval(tick); const g = groupOf(v), tabs = v === 'quiz' ? null : GROUPS[g];
   document.querySelectorAll('[data-nav]').forEach(b => b.dataset.nav === g ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $('subtabs').hidden = !tabs; if (tabs) $('subtabs').innerHTML = tabs.map(([k, l]) => `<button data-go="${k}" ${k === v ? 'aria-current="page"' : ''}>${l}</button>`).join('');
@@ -16,7 +17,7 @@ function show(v) {
 }
 function drawPage() {
   paceRO?.disconnect(); $('page').innerHTML = VIEW[now]();
-  if (now === 'pace') { paceRO = new ResizeObserver(drawPace); paceRO.observe($('pace-svg')) } if (now === 'cadre') mountCadre(); if (now === 'log') { const h = $('heat-s'); if (h) h.scrollLeft = 9999 }
+  if (now === 'pace') { paceRO = new ResizeObserver(drawPace); paceRO.observe($('pace-svg')) } if (now === 'cadre') mountCadre(); if (['myday'].includes(now)) calScroll(); if (now === 'log') { const h = $('heat-s'); if (h) h.scrollLeft = 9999 }
 }
 function drawGoal() { const n = streak(); $('goal').innerHTML = `<b>${pl(n, 'day')}</b>${n ? 'in a row. Study today to keep it going.' : 'Study today to start a streak.'}` }
 function drawPace() {
@@ -46,7 +47,7 @@ async function action(a, b) {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.nav) { $('more').close(); return show(GROUPS[d.nav] ? GROUPS[d.nav][0][0] : d.nav) }
+  if (d.nav) { $('more').close(); CAL.d = ''; MO.m = ''; return show(GROUPS[d.nav] ? GROUPS[d.nav][0][0] : d.nav) }
   if (d.mode) return setMode(d.mode);
   if (b.id === 'nav-more') return $('more').showModal();
   if (b.id === 'more-x') return $('more').close();

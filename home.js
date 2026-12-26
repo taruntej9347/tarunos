@@ -11,16 +11,7 @@ function twoLine() {
     + `<path d="${curve(st)}L${L[0]} ${y(0)}L${x(0)} ${y(0)}Z" fill="url(#fade)"/>${sl.length > 1 ? `<path d="${curve(sl)}" fill="none" stroke="var(--grey)" stroke-width="2.500"/>` : ''}${sl.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.500" fill="var(--grey)"/>`).join('')}<path d="${curve(st)}" fill="none" stroke="var(--form)" stroke-width="3"/><circle cx="${L[0]}" cy="${L[1]}" r="7" fill="var(--form)" stroke="var(--bg)" stroke-width="3"/><text x="${L[0] + 8}" y="${v > 2 ? L[1] + 27 : L[1] - 14}" text-anchor="end" font-size="15" font-weight="600" fill="var(--ink)">${v}h</text>`
     + d.map((k, i) => (n > 8 && i % 2 === 0) ? '' : `<text x="${x(i)}" y="200" font-size="13" text-anchor="${i === n - 1 ? 'end' : 'middle'}" fill="var(--soft)">${nice(k)}</text>`).join('');
 }
-let weekShift = 0, lineRO;
-function timetable() {
-  const t = new Date(), mon = plus(t, -((t.getDay() + 6) % 7) + weekShift * 7), R = routine(), P = sleepPlan(), by = Object.fromEntries(nights().map(x => [x.d, x])), S = study(), A = 270, B = 1440;
-  const pos = (a, b) => `top:${(Math.max(a, A) - A) / (B - A) * 100}%;height:${(Math.min(b, B) - Math.max(a, A)) / (B - A) * 100}%`, block = (a, b, c, n) => b <= A || a >= B ? '' : `<div class="blk ${c}" style="${pos(a, b)}" title="${esc(n)}, ${clock12(a)} to ${clock12(b)}">${Math.min(b, B) - Math.max(a, A) >= 50 ? `<b>${esc(n)}</b>` : ''}</div>`;
-  const shown = R.filter(r => ['class', 'quiz', 'revise', 'news', 'gym'].includes(r.kind)), first = R.length ? tm(R[0].from) : 360, last = R.length ? tm(R.at(-1).to) || 1440 : 1380;
-  let cols_ = ''; for (let i = 0; i < 7; i++) { const d = plus(mon, i), k = iso(d), isNow = k === iso(t), h = by[k], nx = by[iso(plus(d, 1))], n = S.L.filter(x => x[0] === k).length;
-    const wake = h?.wake ? tm(h.wake) : first, b0 = nx?.bed ? tm(nx.bed) : isNow && P ? (P.bed + 1440) % 1440 : last, bed = b0 < 720 ? 1440 : b0;
-    cols_ += `<div class="dayc ${isNow ? 'now' : ''}"><header>${d.toLocaleDateString('en-IN', { weekday: 'short' })}<b>${d.getDate()}</b></header><div class="lane">${block(0, wake, 'z', 'Sleep')}${shown.map(r => block(tm(r.from), tm(r.to) || 1440, KIND[r.kind], r.short || r.name)).join('')}${block(bed, B, 'z', 'Sleep')}${isNow ? `<i class="nowl" style="top:${Math.max(0, (t.getHours() * 60 + t.getMinutes() - A) / (B - A) * 100)}%"></i>` : ''}</div><small>${n ? pl(n, 'class') : d <= t ? '–' : ''}</small></div>` }
-  return `<div class="panel tt"><div class="hd2"><button class="mini" data-wk="-1">Last week</button><h2>${nice(mon)} to ${nice(plus(mon, 6))}</h2><button class="mini" data-wk="1">Next week</button></div>${R.length ? '' : '<p>Your timetable is empty. Add your daily routine in Settings.</p>'}<div class="scroll" id="tt-s"><div class="ttg"><div class="hours">${[6, 9, 12, 15, 18, 21].map(h => `<span style="top:${(h * 60 - A) / (B - A) * 100}%">${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}</span>`).join('')}</div>${cols_}</div></div></div>`;
-}
+let lineRO;
 const arc = (sc, t) => `<svg class="arc" viewBox="0 0 200 178" role="img" aria-label="Readiness ${sc} of 100"><path d="M43 157A80 80 0 11157 157" fill="none" stroke="var(--line)" stroke-width="13" stroke-linecap="round"/><path d="M43 157A80 80 0 11157 157" fill="none" stroke="var(--amber)" stroke-width="13" stroke-linecap="round" pathLength="100" stroke-dasharray="${sc} 200"/><text x="100" y="108" text-anchor="middle" font-size="52" font-weight="300" fill="var(--ink)">${sc}</text><text x="100" y="132" text-anchor="middle" font-size="14" fill="var(--soft)">${t}</text></svg>`;
 function readiness() {
   const S = study(), t = group(() => 'x')[0], r = Math.round, dep = S.L.length ? r(S.L.reduce((a, x) => a + (x[8] ? 1 : x[7] ? 2 / 3 : x[6] ? 1 / 3 : 0), 0) / S.L.length * 100) : 0;
@@ -37,9 +28,10 @@ function drawHome() {
   let dots = ''; for (let i = 0; i < S.total; i++) dots += `<i${i < S.done ? ' class="on"' : ''}></i>`;
   el.innerHTML = `<div class="top"><div><h1>Good ${hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening'}, ${NAME}</h1><span class="soft">${S.dP} days to Prelims, ${S.dM} to Mains</span></div>
     <form id="find" role="search"><input id="find-q" aria-label="Search questions" placeholder="Search questions or topics"><button aria-label="Search"><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L20 20"/></svg></button></form>${modeSw()}</div>
+  ${verseHero()}
   ${next ? `<p class="datebar"><b>${next[1]}:</b> ${niceY(from(next[0]))}, ${dd(from(next[0]), new Date()) ? 'in ' + pl(dd(from(next[0]), new Date()), 'day') : 'today'}</p>` : ''}
   <div class="bento">
-    <div class="s8">${timetable()}</div>
+    <div class="s8">${calCard()}</div><div class="s4 stack nowcol">${nowPanel()}</div>
     <div class="s4 feat"><div><span>${run ? 'Unfinished attempt' : 'Do this first'}</span><h2>${run ? 'Finish the quiz you started' : esc(key.t)}</h2><p>${run ? Object.values(run.ans).filter(x => !x).length + ' questions left' : esc(key.s) + ', ' + key.m + ' min'}</p><button class="btn" id="feat-go">${run ? 'Continue' : key.b || 'Open plan'}</button></div>${skyline}</div>
     <div class="s5 panel"><div class="hd2"><h2>Classes watched</h2><button class="mini" data-go="log">Log a class</button></div><p class="huge">${S.done}<small>of ${S.total}</small></p><div class="dots" aria-hidden="true">${dots}</div><p class="small soft" style="margin:12px 0 0">One dot is one class. ${S.p7.toFixed(1)} a day this week, ${S.need.toFixed(1)} needed.</p></div>
     <div class="s3 panel mid"><h2>Readiness</h2>${arc(R.score, R.label)}<button class="btn go wide" data-go="ready">Details</button></div>
@@ -53,10 +45,10 @@ function drawHome() {
   <div class="subs">${Object.entries(SUBJ).map(([s, [, , , p]], i) => { const c = ['var(--form)', 'var(--amber)', 'var(--coral)'][i % 3], n = Q.filter(q => q.subject === s).length; return `<button class="sub" data-s="${esc(s)}"><span><svg width="46" height="46" viewBox="0 0 40 40" aria-hidden="true">${p.replace(/A(?=")/g, c)}</svg>${ring(sAcc[s] ?? null, c)}</span><b>${esc(s)}</b><small class="soft">${n} questions</small></button>` }).join('')}<button class="sub all" data-s=""><span></span><b>Mix all subjects</b><small>${Q.length.toLocaleString('en-IN')} questions</small></button></div>`;
   $('feat-go').onclick = () => run ? quiz() : key.quiz ? weakQuiz() : show(key.go || 'plan');
   $('find').onsubmit = e => { e.preventDefault(); const v = $('find-q').value.trim(); if (v) practise({ text: v }) };
-  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.wk) { weekShift += +d.wk; el.querySelector('.tt').parentElement.innerHTML = timetable(); ttScroll() } else if (d.tick || d.weak || d.ids || d.untask) return; else if (d.go) show(d.go); else if ('s' in d) practise({ subject: d.s ? [d.s] : [] }) };
-  lineRO?.disconnect(); lineRO = new ResizeObserver(twoLine); lineRO.observe($('two-line')); ttScroll();
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.tick || d.weak || d.ids || d.untask) return; else if (d.go) show(d.go); else if (b.classList.contains('sub')) practise({ subject: d.s ? [d.s] : [] }) };
+  lineRO?.disconnect(); lineRO = new ResizeObserver(twoLine); lineRO.observe($('two-line')); calScroll();
 }
 
-function ttScroll() { const s = $('tt-s'), n = s?.querySelector('.now'); if (n) s.scrollLeft = n.offsetLeft - 60 }
+function ttScroll() { const s = $('tt-s'), n = s?.querySelector('.dayc.now'); if (n) s.scrollLeft = n.offsetLeft - 60 }
 const MOON = '<path d="M19 14.500A8 8 0 019.500 5a8 8 0 109.500 9.500z"/>', SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/>';
 function modeSw() { const l = document.documentElement.dataset.mode === 'light'; return `<div class="modes" role="group" aria-label="Colour mode">${[['dark', MOON], ['light', SUN]].map(([m, p]) => `<button data-mode="${m}" aria-label="${m === 'dark' ? 'Dark' : 'Light'} mode" aria-pressed="${(m === 'light') === l}"><svg viewBox="0 0 24 24" width="19" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round">${p}</svg></button>`).join('')}</div>` }

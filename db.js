@@ -1,8 +1,11 @@
 // Data layer: Supabase, plus a copy on this device so the site opens fast and a dropped connection loses nothing.
 // Every change is shown at once, put in an outbox, and sent. The outbox is emptied only after Supabase confirms.
 const sb = supabase.createClient(window.SUPABASE_URL, window.SUPABASE_KEY);
-const KEYS = { classes: ['id'], questions: ['id'], attempts: ['id'], health: ['day'], phone_events: ['at', 'app', 'event'], mains: ['id'], notes: ['id'], settings: ['key'], library: ['name', 'part'] };
+const KEYS = { classes: ['id'], questions: ['id'], attempts: ['id'], health: ['day'], phone_events: ['at', 'app', 'event'], mains: ['id'], notes: ['id'], settings: ['key'], library: ['name', 'part'], activities: ['id'], money: ['id'] };
 const LIVE = ['classes', 'attempts', 'health', 'phone_events', 'mains', 'notes', 'settings'];   // fetched at every start
+const NEWER = ['activities', 'money'];                                                              // added later: the site still works if their database step was not run
+let needsSetup = false;
+const noTable = e => /PGRST205|42P01/.test(e?.code || '') || /schema cache|does not exist/i.test(e?.message || '');
 const state = Object.fromEntries(Object.keys(KEYS).map(t => [t, []]));
 const rowKey = (t, r) => KEYS[t].map(k => r[k]).join('|');
 let uid = '', unsent = 0, sendError = '';
@@ -35,16 +38,24 @@ async function fetchAll(table, shape = q => q) {
   }
 }
 const cached = t => uid + ':table:' + t;
-async function loadCached() { let any = false; for (const t of [...LIVE, 'questions']) { const r = await devGet(cached(t)); if (r) { state[t] = r; any = true } } await applyOutbox(); return any }
+async function loadCached() { let any = false; for (const t of [...LIVE, ...NEWER, 'questions']) { const r = await devGet(cached(t)); if (r) { state[t] = r; any = true } } await applyOutbox(); return any }
 async function loadLive() {
   await flush();
   const since = new Date(Date.now() - 45 * 864e5).toISOString();
   const got = await Promise.all(LIVE.map(t => fetchAll(t, t === 'phone_events' ? q => q.gte('at', since) : undefined)));
   LIVE.forEach((t, i) => { state[t] = got[i] });
+  await loadNewer();
   await applyOutbox();
   LIVE.forEach(t => devSet(cached(t), state[t]));
   const v = kv('questions-version', 0);
   if (!state.questions.length || await devGet(uid + ':qv') !== v) await loadQuestions(v);
+}
+const ACT_DAYS = 120;                                                                              // older days are fetched when you open them
+async function loadNewer() {
+  const since = new Date(Date.now() - ACT_DAYS * 864e5).toISOString();
+  try { const [a, m] = await Promise.all([fetchAll('activities', q => q.gte('start_at', since)), fetchAll('money')]); state.activities = a; state.money = m; needsSetup = false }
+  catch (e) { if (!noTable(e)) throw e; needsSetup = true }
+  await applyOutbox(); NEWER.forEach(t => devSet(cached(t), state[t]));
 }
 async function loadQuestions(v = kv('questions-version', 0)) { state.questions = await fetchAll('questions'); await applyOutbox(); await devSet(cached('questions'), state.questions); await devSet(uid + ':qv', v) }
 
@@ -55,8 +66,10 @@ async function queue(table, row, gone) {
   place(table, row, gone);
   const k = uid + ':out:' + table + ':' + rowKey(table, row), old = await devGet(k);
   await devSet(k, { table, gone, row: old && !old.gone && !gone ? { ...old.row, ...row } : row, stamp: Date.now() + Math.random() });
-  devSet(cached(table), state[table]); unsent++; flush().then(() => unsent && !sendError && flush());
+  devSet(cached(table), state[table]); unsent++; push();
 }
+// Something saved in the last instant of a send would miss it, so look once more after each send.
+async function push() { await flush(); if (uid && !sendError && (await devList(uid + ':out:')).length) return push() }
 const put = (t, row) => queue(t, row, false), del = (t, row) => queue(t, row, true);
 let sendingNow = null;
 const flush = () => sendingNow ??= send().finally(() => { sendingNow = null });
@@ -67,7 +80,7 @@ async function send() {
       try {
         let q = o.gone ? sb.from(o.table).delete() : sb.from(o.table).upsert(o.row, { onConflict: 'user_id,' + KEYS[o.table].join(',') });
         if (o.gone) for (const c of KEYS[o.table]) q = q.eq(c, o.row[c]);
-        const { error } = await q; if (error) { sendError = error.message || 'No connection'; continue }
+        const { error } = await q; if (error) { if (NEWER.includes(o.table) && noTable(error)) needsSetup = true; sendError = needsSetup && NEWER.includes(o.table) ? 'the new database step has not been run. Open Money to see how' : error.message || 'No connection'; continue }
         if ((await devGet(k))?.stamp === o.stamp) await devDel(k);              // changed while sending: keep it for the next round
       } catch (e) { sendError = e.message || 'No connection' }
     }
