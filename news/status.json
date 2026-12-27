@@ -1,11 +1,11 @@
 {
- "at": "2026-12-27T11:02:24+05:30",
+ "at": "2026-12-27T19:57:29+05:30",
  "sources": [
   {
    "s": "PIB",
    "u": "https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3",
    "state": "ok",
-   "new": 3
+   "new": 14
   },
   {
    "s": "RBI",
@@ -17,13 +17,13 @@
    "s": "The Hindu",
    "u": "https://www.thehindu.com/news/national/feeder/default.rss",
    "state": "ok",
-   "new": 38
+   "new": 53
   },
   {
    "s": "The Hindu",
    "u": "https://www.thehindu.com/news/international/feeder/default.rss",
    "state": "ok",
-   "new": 8
+   "new": 5
   },
   {
    "s": "The Hindu editorial",
