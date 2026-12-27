@@ -1,11 +1,11 @@
 {
- "at": "2026-12-27T00:53:46+05:30",
+ "at": "2026-12-27T11:02:24+05:30",
  "sources": [
   {
    "s": "PIB",
    "u": "https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3",
    "state": "ok",
-   "new": 9
+   "new": 3
   },
   {
    "s": "RBI",
@@ -17,13 +17,13 @@
    "s": "The Hindu",
    "u": "https://www.thehindu.com/news/national/feeder/default.rss",
    "state": "ok",
-   "new": 54
+   "new": 38
   },
   {
    "s": "The Hindu",
    "u": "https://www.thehindu.com/news/international/feeder/default.rss",
    "state": "ok",
-   "new": 5
+   "new": 8
   },
   {
    "s": "The Hindu editorial",
@@ -41,31 +41,31 @@
    "s": "The Hindu",
    "u": "https://www.thehindu.com/business/feeder/default.rss",
    "state": "ok",
-   "new": 3
+   "new": 0
   },
   {
    "s": "The Hindu",
    "u": "https://www.thehindu.com/sci-tech/feeder/default.rss",
    "state": "ok",
-   "new": 0
+   "new": 1
   },
   {
    "s": "Indian Express",
    "u": "https://indianexpress.com/section/india/feed/",
-   "state": "ok",
-   "new": 169
+   "state": "no answer",
+   "new": 0
   },
   {
    "s": "Indian Express explained",
    "u": "https://indianexpress.com/section/explained/feed/",
-   "state": "ok",
-   "new": 45
+   "state": "no answer",
+   "new": 0
   },
   {
    "s": "Indian Express editorial",
    "u": "https://indianexpress.com/section/opinion/editorials/feed/",
-   "state": "ok",
-   "new": 17
+   "state": "no answer",
+   "new": 0
   },
   {
    "s": "Down To Earth",
