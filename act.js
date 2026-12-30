@@ -128,7 +128,7 @@ function realRoutine() {
 // ---------- the small window used to add or change something ----------
 function sheet(html, submit) {
   let d = $('sheet'); if (!d) { d = document.createElement('dialog'); d.id = 'sheet'; document.body.append(d); d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-shut]')) d.close() }) }
-  d.innerHTML = html; const f = d.querySelector('form'); if (f) f.onsubmit = e => { e.preventDefault(); const r = submit(f); if (typeof r === 'string') { d.querySelector('.err').textContent = r; return } d.close() }; if (!d.open) d.showModal(); d.scrollTop = 0; return d;
+  d.innerHTML = '<div class="s-top"><button type="button" class="s-x" data-shut aria-label="Close"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' + html; const f = d.querySelector('form'); if (f) f.onsubmit = e => { e.preventDefault(); const r = submit(f); if (typeof r === 'string') { d.querySelector('.err').textContent = r; return } d.close() }; if (!d.open) d.showModal(); d.scrollTop = 0; return d;
 }
 const inField = (n, l, type, v, more = '') => `<label class="pick"><span>${l}</span><input name="${n}" type="${type}" value="${esc(v ?? '')}" ${more}></label>`;
 const actOptions = (v, none) => (none ? `<option value="">${none}</option>` : '') + (String(v || '').includes(',') ? `<option value="${esc(v)}" selected>${esc(alsoText(v))}</option>` : '') + GROUPS_A.map(([g, n]) => `<optgroup label="${n}">${actAll().filter(a => a.g === g).map(a => `<option value="${esc(a.k)}" ${a.k === v ? 'selected' : ''}>${esc(a.n)}</option>`).join('')}</optgroup>`).join('');

@@ -13,8 +13,19 @@ function show(v) {
   $('subtabs').hidden = !tabs; if (tabs) $('subtabs').innerHTML = tabs.map(([k, l]) => `<button data-go="${k}" ${k === v ? 'aria-current="page"' : ''}>${l}</button>`).join('');
   $('subtabs').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   if (v === 'home') drawHome(); if (v === 'years') drawYears(); if (v === 'practice') drawFilters(); if (v === 'analysis') drawAnalysis(); if (VIEW[v]) drawPage();
-  drawGoal(); if (v !== 'login' && v !== 'quiz' && v !== 'result') history.replaceState(null, '', '#' + v); scrollTo(0, 0);
+  drawGoal(); if (v !== 'login' && v !== 'quiz' && v !== 'result') goTo(v); backBar(); scrollTo(0, 0);
 }
+// ---------- going back: the button at the top, and the phone's own back swipe ----------
+let deep = -1;
+function goTo(v) { const h = '#' + v; if (deep < 0) { deep = 0; history.replaceState({ i: 0 }, '', h) } else if (location.hash !== h) { deep++; history.pushState({ i: deep }, '', h) } }
+function backBar() {
+  let b = $('backbar'); if (!b) { b = document.createElement('button'); b.id = 'backbar'; b.type = 'button'; b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back'; b.onclick = () => deep > 0 ? history.back() : show('home'); $('subtabs').before(b) }
+  b.hidden = ['home', 'login', 'quiz', 'result'].includes(now);
+}
+addEventListener('popstate', e => {
+  const open_ = document.querySelector('dialog[open]'); if (open_ || now === 'quiz') { open_?.close(); deep = Math.max(0, deep); history.pushState({ i: deep }, '', '#' + (now === 'quiz' ? 'practice' : now)); return }      // a window closes first; a running quiz is never lost
+  deep = e.state?.i ?? 0;
+});
 function drawPage() {
   paceRO?.disconnect(); $('page').innerHTML = VIEW[now]();
   if (now === 'pace') { paceRO = new ResizeObserver(drawPace); paceRO.observe($('pace-svg')) } if (now === 'cadre') mountCadre(); if (['myday'].includes(now)) calScroll(); if (now === 'log') { const h = $('heat-s'); if (h) h.scrollLeft = 9999 }
@@ -148,6 +159,6 @@ $('login-form').onsubmit = async e => {
 };
 $('email').value = window.LOGIN_EMAIL;
 document.documentElement.dataset.mode = local.get('mode', 'dark');
-addEventListener('hashchange', () => { const h = location.hash.slice(1); if (started && h !== now && (VIEW[h] || ['home', 'years', 'practice', 'analysis'].includes(h))) show(h) });
+addEventListener('hashchange', () => { const h = location.hash.slice(1); if (started && now !== 'quiz' && h !== now && (VIEW[h] || ['home', 'years', 'practice', 'analysis'].includes(h))) show(h) });
 sb.auth.getSession().then(({ data }) => { if (data.session) start(data.session.user); else $('login').hidden = false });
 sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && started) location.replace(location.pathname) });
