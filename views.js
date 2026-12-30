@@ -19,10 +19,10 @@ let UI = { why: 'All', cy: '2025', cc: 'GEN', c: 58, w: 24, sw: 780, sp: 180, sc
 
 const VIEW = {
   plan() {
-    const l = planItems(), t = ticks(), n = l.filter(x => t[x.k]).length, S = study(), m = l.reduce((a, x) => a + x.m, 0), R = routine(), rt = kv('routine-' + iso(new Date()), {}), rn = R.filter((r, i) => rt[i]).length;
+    const l = planItems(), t = ticks(), n = l.filter(x => t[x.k]).length, S = study(), m = l.reduce((a, x) => a + x.m, 0), R = slots(iso(new Date())), rt = kv('routine-' + iso(new Date()), {}), rn = R.filter((r, i) => rt[i]).length;
     return head("Today's plan", new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }))
       + `<div class="two">${panel(`${n} of ${l.length} done`, meter(n / l.length * 100) + planRows(l) + `<form id="add-task" class="row"><input id="task-t" placeholder="Add your own task" aria-label="Add your own task" style="flex:1 1 200px"><button class="btn go">Add</button></form>`, `About ${hm(m)} in total. Tick each one as you finish.`)}
-      ${panel('Daily routine', R.length ? `<div class="routine">${R.map((r, i) => `<label class="${rt[i] ? 'done' : ''}"><input type="checkbox" data-routine="${i}" ${rt[i] ? 'checked' : ''}><span class="small soft">${clock12(tm(r.from)).replace(/ [ap]m/, '')} to ${clock12(tm(r.to))}</span><span>${esc(r.name)}</span></label>`).join('')}</div>` : '<p>Add your routine in Settings and tick it off here.</p>', `${rn} of ${R.length} done today. You can change it in Settings.`)}</div>`
+      ${panel('Timetable', R.length ? `<div class="routine">${R.map((r, i) => `<label class="${rt[i] ? 'done' : ''}"><input type="checkbox" data-routine="${i}" ${rt[i] ? 'checked' : ''}><span class="small soft">${clock12(tm(r.from)).replace(/ [ap]m/, '')} to ${clock12(tm(r.to))}</span><span>${esc(r.name)}</span></label>`).join('')}</div>` : '<p>Today has no timetable. You can choose the kind of day in My day.</p><button class="btn" data-go="myday">Open My day</button>', R.length ? `${rn} of ${R.length} done today.` : '')}</div>`
       + panel('Pace check', `<p>You need <b>${S.need.toFixed(1)} classes a day</b> to finish by Prelims, or <b>${S.needRev.toFixed(1)}</b> to keep ${S.G.buffer} days free for revision. This week you did <b>${S.p7.toFixed(1)}</b>.</p>`);
   },
   log() {

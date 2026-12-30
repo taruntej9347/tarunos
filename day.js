@@ -7,7 +7,7 @@ function draw() {
   const wait = unsent && sendError && !needsSetup ? '<p class="small soft">No internet. Everything is saved on this phone and will be sent later.</p>' : '';
   if (tab === 'day') {
     const l = dayItems(T), K = actKinds(), top = state.activities.length > 14 ? often(4) : [];
-    $('view').innerHTML = `<div class="d-top"><h1>${new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}</h1><a href="./#myday">Calendar</a></div>${wait}${needsSetup ? setupCard() + '<br>' : ''}${nowCard()}
+    $('view').innerHTML = `<div class="d-top"><h1>${new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}</h1><a href="./#myday">Calendar</a></div>${wait}${needsSetup ? setupCard() + '<br>' : ''}${nowCard()}<div style="height:14px"></div>${dayBar(T)}
       ${top.length ? `<h3>Most used</h3><div class="a-tiles">${top.map(tile).join('')}</div>` : ''}${GROUPS_A.map(([g, n]) => { const a = K.filter(a => a.g === g); return a.length ? `<h3>${n}</h3><div class="a-tiles">${a.map(tile).join('')}</div>` : '' }).join('')}
       <div class="row" style="margin-top:18px"><button class="btn" data-aadd>Add a past activity</button><button class="btn" data-akinds>Edit this list</button></div>
       <section class="d-list"><div class="hd2"><h2>Today so far</h2></div>${dayMix(T)}<div class="a-list" style="margin-top:14px">${[...l].reverse().map(itemRow).join('')}</div></section>`;
@@ -22,17 +22,18 @@ function draw() {
 }
 window.refreshUI = draw; window.afterSetup = draw; window.onSync = () => { if (!$('sheet')?.open && !document.activeElement?.matches?.('select')) draw() };
 window.ateNow = () => toast('What are you eating? <a href="./#fuel">Add it in Fuel</a>', 8000);
-window.classEnded = () => toast('Class saved in your day. <a href="./#log">Add its topics</a>', 7000);
+window.dayTold = t => toast(t, 5000);
+window.classEnded = () => toast((goalEnd() || 'Class saved in your day.') + ' <a href="./#log">Add its topics</a>', 7000);
 window.moneySaved = v => { draw(); if (v) toast(`${inr(v.amount)} saved`) };
 document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.tab) { tab = b.dataset.tab; local.set('day-tab', tab); draw(); scrollTo(0, 0) } if (b.dataset.go === 'health') location.href = 'sleep.html'; if (b.dataset.astart) scrollTo({ top: 0, behavior: 'smooth' }) });
-const NEED = ['activities', 'money', 'settings', 'health'];
+const NEED = ['activities', 'money', 'settings', 'health', 'classes'];
 async function refresh() {
-  try { await flush(); const [s, h] = await Promise.all([fetchAll('settings'), fetchAll('health')]); state.settings = s; state.health = h; await loadNewer(); await applyOutbox(); NEED.forEach(t => devSet(cached(t), state[t])) } catch (e) { sendError ||= e.message }
+  try { await flush(); const [s, h] = await Promise.all([fetchAll('settings'), fetchAll('health')]); state.settings = s; state.health = h; await loadNewer(); state.classes = await fetchAll('classes'); await quizToday(); await applyOutbox(); NEED.forEach(t => devSet(cached(t), state[t])) } catch (e) { sendError ||= e.message }
   if (!$('sheet')?.open) draw();
 }
 async function open_(user) { uid = user.id; $('login').hidden = true; for (const t of NEED) state[t] = await devGet(cached(t)) || []; await applyOutbox(); draw(); refresh() }
 $('user').value = window.LOGIN_EMAIL; document.documentElement.dataset.mode = local.get('mode', 'dark');
 $('login-form').onsubmit = async e => { e.preventDefault(); $('bad').textContent = ''; const { data, error } = await sb.auth.signInWithPassword({ email: window.LOGIN_EMAIL, password: $('pass').value }).catch(error => ({ error })); if (error) { $('bad').textContent = /invalid login/i.test(error.message) ? 'That passcode is not right.' : 'Could not open: ' + error.message; return } $('pass').value = ''; open_(data.user) };
-setInterval(async () => { if (await freshen(['act-kinds', 'box', 'overlap-ok', 'food-' + iso(new Date())]) && !document.querySelector('dialog[open]') && !document.activeElement?.matches?.('input,select,textarea')) draw() }, 30000);
+setInterval(async () => { if (+(await freshen(['act-kinds', 'box', 'overlap-ok', 'food-' + iso(new Date()), 'goals', ...planKeys()]) | await quizToday().then(() => dayMode(iso(new Date())) === 'goal')) && !document.querySelector('dialog[open]') && !document.activeElement?.matches?.('input,select,textarea')) draw() }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && uid) { draw(); refresh() } });
 sb.auth.getSession().then(({ data }) => { if (data.session) open_(data.session.user); else $('login').hidden = false });

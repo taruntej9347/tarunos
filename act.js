@@ -10,7 +10,7 @@ const ACT0 = [['class', 'Class', 'study'], ['self', 'Self-study', 'study'], ['re
 const ICO = {
   class: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M10 8.500l4.500 2.500-4.500 2.500zM8 21h8"/>', self: '<path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v13c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v13"/>', revise: '<path d="M20 12a8 8 0 1 1-2.500-5.800M20 4v4h-4"/>', quiz: '<circle cx="12" cy="12" r="8.500"/><path d="M8 12.500l2.700 2.700L16 9.500"/>', answer: '<path d="M4 20l1-4L16.500 4.500a2.100 2.100 0 0 1 3 3L8 19z"/>', news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7.500 9h6M7.500 13h6"/>',
   cook: '<path d="M5 11h14v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM3 11h18M9 8c-1-1.500 1-2.500 0-4M14 8c-1-1.500 1-2.500 0-4"/>', eat: '<path d="M7 3v7M4.500 3v4.500a2.500 2.500 0 0 0 5 0V3M7 10v11M17 21v-7M17 14c-2 0-3-2-3-5.500S15 3 17 3z"/>', clean: '<path d="M14 3l-3 9M7 12h9l2 8H5zM9 20v-3M13 20v-3"/>', laundry: '<rect x="5" y="3" width="14" height="18" rx="2.500"/><circle cx="12" cy="13" r="4"/><path d="M8.500 6.500h2"/>', bath: '<path d="M3 12h18v2a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM6 12V6a2.500 2.500 0 0 1 5 0M7 19v2M17 19v2"/>',
-  call: '<rect x="7" y="3" width="10" height="18" rx="2.500"/><path d="M10.500 18h3M4 8c-1 2.500-1 5.500 0 8M20 8c1 2.500 1 5.500 0 8"/>', wash: '<path d="M12 3.500c3 3.700 5.500 6.600 5.500 10a5.500 5.500 0 0 1-11 0c0-3.400 2.500-6.300 5.500-10zM9.500 14a2.700 2.700 0 0 0 2.500 2.500"/>', tea: '<path d="M4.500 9h12v6a4.500 4.500 0 0 1-4.500 4.500H9A4.500 4.500 0 0 1 4.500 15zM16.500 10.500H18a2.500 2.500 0 0 1 0 5h-1.500M8.500 6c-1-1.300 1-2 0-3.300M12.500 6c-1-1.300 1-2 0-3.300"/>', stretch: '<circle cx="12" cy="5" r="2"/><path d="M4 4.500L9.500 10h5L20 4.500M12 10v5M12 15l-3.500 6M12 15l3.500 6"/>',
+  wake: '<circle cx="12" cy="15" r="4"/><path d="M3 20h18M12 4v3M5 8l1.800 1.800M19 8l-1.800 1.800M2.500 15H5M19 15h2.500"/>', call: '<rect x="7" y="3" width="10" height="18" rx="2.500"/><path d="M10.500 18h3M4 8c-1 2.500-1 5.500 0 8M20 8c1 2.500 1 5.500 0 8"/>', wash: '<path d="M12 3.500c3 3.700 5.500 6.600 5.500 10a5.500 5.500 0 0 1-11 0c0-3.400 2.500-6.300 5.500-10zM9.500 14a2.700 2.700 0 0 0 2.500 2.500"/>', tea: '<path d="M4.500 9h12v6a4.500 4.500 0 0 1-4.500 4.500H9A4.500 4.500 0 0 1 4.500 15zM16.500 10.500H18a2.500 2.500 0 0 1 0 5h-1.500M8.500 6c-1-1.300 1-2 0-3.300M12.500 6c-1-1.300 1-2 0-3.300"/>', stretch: '<circle cx="12" cy="5" r="2"/><path d="M4 4.500L9.500 10h5L20 4.500M12 10v5M12 15l-3.500 6M12 15l3.500 6"/>',
   parents: '<path d="M6 3h3l1.500 5-2 1.500a12 12 0 0 0 6 6l1.500-2 5 1.500v3a2 2 0 0 1-2.200 2A16.500 16.500 0 0 1 4 5.200 2 2 0 0 1 6 3z"/>', friends: '<circle cx="9" cy="8" r="3.200"/><circle cx="17" cy="9.500" r="2.300"/><path d="M3.500 19c0-3.500 2.500-5.500 5.500-5.500s5.500 2 5.500 5.500M16.500 14.200c2.500.2 4 1.900 4 4.300"/>', family: '<path d="M4 11l8-7 8 7v9H4zM12 17.500c-2.500-1.700-3.300-2.700-3.300-3.900a1.700 1.700 0 0 1 3.300-.6 1.700 1.700 0 0 1 3.300.6c0 1.200-.8 2.200-3.300 3.900z"/>',
   walk: '<circle cx="13" cy="4.500" r="1.800"/><path d="M12.500 8.500L9 11v3.500M12.500 8.500l1.500 5-3 3-2 4.500M14 13.500l2.500 3 .5 4.500M13 9.500l2 2.500 3 .5"/>', gym: '<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>', nap: '<path d="M3 18v-9M3 15h18v3M21 15v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="12" r="1.600"/>', sleep: '<path d="M19 14.500A8 8 0 0 1 9.500 5a8 8 0 1 0 9.500 9.500z"/>',
   prayer: '<path d="M12 3v18M7 8h10"/>', social: '<path d="M4 5h16v11H11l-4.500 4V16H4z"/>', youtube: '<rect x="3" y="6" width="18" height="12" rx="3.500"/><path d="M10.500 9.500l4 2.500-4 2.500z"/>', fun: '<path d="M8 8h8a5 5 0 0 1 4.500 7l-1 2c-.8 1.500-2.800 1.200-3.500 0l-.8-1.500H8.800L8 17c-.7 1.200-2.700 1.500-3.500 0l-1-2A5 5 0 0 1 8 8zM8 10.500v3M6.500 12h3M16 12h.01"/>',
@@ -20,7 +20,7 @@ const ico = (k, n = 22) => `<svg viewBox="0 0 24 24" width="${n}" height="${n}" 
 const actSet = () => kv('act-kinds', { hide: [], own: [] });
 const actAll = () => [...ACT0, ...(actSet().own || []).map(o => [o.k, o.n, o.g])].map(([k, n, g]) => ({ k, n, g }));
 const actKinds = () => { const h = new Set(actSet().hide); return actAll().filter(a => !h.has(a.k)) };
-const actOf = k => k === 'sleep' ? { k, n: 'Sleep', g: 'sleep' } : actAll().find(a => a.k === k) || { k, n: 'Other', g: 'other' };
+const actOf = k => k === 'wake' ? { k, n: 'Wake up', g: 'health' } : k === 'sleep' ? { k, n: 'Sleep', g: 'sleep' } : actAll().find(a => a.k === k) || { k, n: 'Other', g: 'other' };
 const hhmm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(Math.round(m) % 60).padStart(2, '0');
 const span = m => { m = Math.round(m); return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + m % 60 + 'm' : '') };
 
@@ -101,21 +101,6 @@ function dayTotals(k) {
   return { g, kinds, used, gap: Math.max(0, gone - used), logged: l.some(x => !x.sleep), l };
 }
 
-// ---------- the plan against what happened ----------
-const DOES = { class: ['class', 'self'], quiz: ['quiz', 'answer'], revise: ['revise', 'self'], news: ['news'], gym: ['gym', 'walk'], pray: ['prayer'] };
-function planCheck(k) {
-  const n = new Date(), nowM = k === iso(n) ? n.getHours() * 60 + n.getMinutes() : k < iso(n) ? 9999 : -1, S = routine().filter(r => DOES[r.kind]).map(r => ({ name: r.name, kind: r.kind, a: tm(r.from), b: tm(r.to) || 1440, own: [], done: 0 }));
-  // Each thing you did belongs to one slot: the one it overlaps most, or the nearest within 2 hours. A long class can also cover the next slot.
-  for (const x of dayItems(k).filter(x => !x.sleep)) {
-    const fit = S.filter(s => DOES[s.kind].includes(x.kind)).map(s => [s, Math.min(x.b, s.b) - Math.max(x.a, s.a)]).filter(f => f[1] > -120); if (!fit.length) continue;
-    for (const [s, o] of fit) if (o > 0) s.done += o; const best = fit.sort((p, q) => q[1] - p[1])[0]; best[0].own.push(x); if (best[1] <= 0) best[0].done += x.b - x.a;
-  }
-  return S.map(s => {
-    const x = s.own.sort((p, q) => p.a - q.a)[0], late = x ? Math.round(x.a - s.a) : 0;
-    const st = x ? late > 10 ? ['late', `Started ${span(late)} late`] : late < -10 ? ['ok', `Started ${span(-late)} early`] : ['ok', 'On time'] : s.done >= (s.b - s.a) * .7 ? ['ok', 'Covered'] : s.done >= 10 ? ['late', 'Partly done'] : nowM < s.a ? ['', 'Coming up'] : nowM < s.b ? ['', 'Now, not started'] : ['miss', 'Not logged'];
-    return { ...s, start: x?.a, st };
-  });
-}
 // ---------- a timetable from your real days: for each half hour, what you do most often ----------
 const PLAN_KIND = { class: 'class', self: 'revise', revise: 'revise', quiz: 'quiz', answer: 'quiz', news: 'news', walk: 'gym', gym: 'gym', prayer: 'pray', eat: 'break', cook: 'break', nap: 'break' };
 function realRoutine() {
@@ -207,7 +192,7 @@ function nowCard() {
   const r = running(); if (!r) return `<div class="a-now idle"><p class="a-lab">Right now</p><h2>Nothing is running</h2><p>Tap what you are doing. The next tap ends it and starts the new one.</p></div>`;
   const a = actOf(r.kind), par = pauseOf(r), long = Date.now() - r.s > (a.g === 'study' || a.k === 'work' || a.k === 'travel' ? 6 : 3) * 36e5, base = par ? 0 : runBase(r), live = r.s - base;
   return `<div class="a-now g-${a.g}"><div class="a-top"><span class="a-ic big1">${ico(a.k, 28)}</span><span><p class="a-lab">${par ? esc(actOf(par).n) + ' is paused' : base ? 'Right now, with breaks taken out' : 'Right now, since ' + at12(r.s)}</p><h2>${esc(a.n)}</h2></span></div><p class="a-time" data-live="${live}">${liveSpan(live)}</p>${par ? `<button class="btn go a-return" data-aret>Back to ${esc(actOf(par).n.toLowerCase())}</button><p class="small soft">${span(runBase(r) / 6e4)} of ${esc(actOf(par).n.toLowerCase())} done so far.</p>` : ''}${long ? `<p class="a-ask">Still going? If you forgot to stop, <button data-aedit="${r.id}">set the real end time</button>.</p>` : ''}
-    ${sideBox()}<label class="a-also">Also doing<select data-also="${r.id}">${actOptions(r.also, 'Nothing else')}</select></label><div class="row"><button class="btn a-stop" data-astop>Stop</button><span class="a-back">Started earlier? ${[5, 10, 15].map(n => `<button data-aback="${n}" aria-label="Started ${n} minutes earlier">−${n}m</button>`).join('')}</span></div></div>`;
+    ${typeof goalSay === 'function' && goalSay() ? `<p class="a-goal">${goalSay()}</p>` : ''}${sideBox()}<label class="a-also">Also doing<select data-also="${r.id}">${actOptions(r.also, 'Nothing else')}</select></label><div class="row"><button class="btn a-stop" data-astop>Stop</button><span class="a-back">Started earlier? ${[5, 10, 15].map(n => `<button data-aback="${n}" aria-label="Started ${n} minutes earlier">−${n}m</button>`).join('')}</span></div></div>`;
 }
 // ---------- the small "Also doing" buttons ----------
 const SIDE = [['call', 'Call'], ['wash', 'Washroom'], ['eat', 'Eating'], ['tea', 'Tea'], ['stretch', 'Stretch']];

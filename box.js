@@ -17,39 +17,27 @@ const toast = (h, ms = 4000) => { const t = $('toast'); t.innerHTML = h; t.hidde
 const counts = k => { const a = actOf(k), c = setB().count; return c.includes(a.g) || (a.k === 'work' && c.includes('work')) };
 const workOn = k => dayItems(k).filter(x => !x.sleep && counts(x.kind)).reduce((a, x) => a + x.m, 0);
 
-// ---------- the plan: your timetable, or a copy of it once you change that one day ----------
-const FROM = { class: 'class', quiz: 'quiz', revise: 'revise', news: 'news', gym: 'walk', pray: 'prayer' };
-const FITS = { class: ['class', 'self'], self: ['self', 'class', 'revise'], revise: ['revise', 'self'], quiz: ['quiz', 'answer'], answer: ['answer', 'quiz'], walk: ['walk', 'gym'], gym: ['gym', 'walk'], nap: ['nap', 'eat', 'personal'] };
-const guess = r => FROM[r.kind] || (/lunch|dinner|breakfast|tiffin|eat|food|snack/i.test(r.name) ? 'eat' : /cook/i.test(r.name) ? 'cook' : /bath|ready|fresh/i.test(r.name) ? 'bath' : /office|work/i.test(r.name) ? 'work' : /parent|call/i.test(r.name) ? 'parents' : /sleep/i.test(r.name) ? 'sleep' : r.kind === 'break' ? 'nap' : 'personal');
-const ownPlan = k => kv('box-plan-' + k, null);
-const rows = k => ownPlan(k) || routine().map((r, i) => ({ id: 'r' + i, from: r.from, to: r.to, name: r.name || actOf(guess(r)).n, act: guess(r) }));
-const slots = k => rows(k).map(r => { const a = tm(r.from), b = tm(r.to); return { ...r, a, b: b > a ? b : 1440 } }).sort((p, q) => p.a - q.a);
-const savePlan = (k, l) => setKv('box-plan-' + k, l.map(({ id, from, to, name, act }) => ({ id, from, to, name, act })));
-const fits = (s, kind) => (FITS[s.act] || [s.act]).includes(kind);
-function check(k) {
-  const n = k === T() ? nowM() : k < T() ? 9999 : -1, S = slots(k).map(s => ({ ...s, own: [], done: 0 }));
-  // Each thing you did belongs to one slot: the one it overlaps most, or the nearest within 2 hours. A long one can also cover its neighbours.
-  for (const x of dayItems(k)) {
-    const f = S.filter(s => fits(s, x.kind)).map(s => [s, Math.min(x.b, s.b) - Math.max(x.a, s.a)]).filter(q => q[1] > -120).sort((p, q) => q[1] - p[1]); if (!f.length) continue;
-    for (const [s, o] of f) if (o > 0) s.done += o; f[0][0].own.push(x); if (f[0][1] <= 0) f[0][0].done += x.b - x.a;
-  }
-  return S.map(s => {
-    const x = s.own.sort((p, q) => p.a - q.a)[0], late = x ? Math.round(x.a - s.a) : 0, part = Math.min(1, s.done / (s.b - s.a));
-    const st = x ? (late > 10 ? ['late', `Started ${span(late)} late`] : late < -10 ? ['ok', `Started ${span(-late)} early`] : ['ok', 'Started on time']) : part >= .7 ? ['ok', 'Covered'] : part > .1 ? ['late', 'Partly done'] : n < s.a ? ['', ''] : n < s.b ? ['late', 'Not started'] : s.act === 'sleep' ? ['', ''] : ['miss', 'Not logged'];
-    return { ...s, part, st, on: n >= s.a && n < s.b, past: n >= s.b };
-  });
-}
-const goalMin = () => setB().goal * 60 || slots(T()).filter(s => counts(s.act)).reduce((a, s) => a + s.b - s.a, 0) || 360;
+// ---------- the day's plan is shared with the website: see plan.js ----------
+window.BOX = 1;
+const goalMin = () => {
+  if (setB().goal) return setB().goal * 60; const m = dayMode(T()); if (m === 'free') return 0;
+  if (m === 'goal') { const G = goalsOf(T()), h = G.find(o => o.t === 'study')?.n || 0, c = G.find(o => o.t === 'class')?.n || 0; return Math.max(h * 60, c * classLen()) }
+  return slots(T()).filter(s => counts(s.act)).reduce((a, s) => a + s.b - s.a, 0);
+};
 const plannedBy = m => slots(T()).filter(s => counts(s.act)).reduce((a, s) => a + Math.max(0, Math.min(m, s.b) - s.a), 0);
 
 // ---------- one sentence: what to do now ----------
 function advice() {
-  const S = slots(T()), m = nowM(), sl = S.find(s => m >= s.a && m < s.b), nx = S.find(s => s.a > m), r = running(), a = r && actOf(r.kind), ran = r ? (Date.now() - r.s) / 6e4 : 0, go = (s, w) => s.act === 'sleep' ? '' : `<button class="m" data-bstart="${esc(s.act)}">${w} ${esc(actOf(s.act).n.toLowerCase())}</button>`;
+  const S = slots(T()), m = nowM(), sl = S.find(s => m >= s.a && m < s.b), nx = S.find(s => s.a > m), r = running(), a = r && actOf(r.kind), ran = r ? (Date.now() - r.s) / 6e4 : 0, go = (s, w) => quiet_(s.act) ? '' : `<button class="m" data-bstart="${esc(s.act)}">${w} ${esc(actOf(s.act).n.toLowerCase())}</button>`;
   if (r && ran > (counts(r.kind) || a.k === 'travel' ? 360 : 180)) return { say: 'This has been running a long time. If you forgot to stop it, use Edit to set the real end time.' };
+  const M = dayMode(T()), L = M === 'goal' ? goalList(T()).filter(o => !o.done) : [], g0 = L[0], gs = goalSay(), left_ = L.length ? `Still to finish: ${L.slice(0, 3).map(o => o.t === 'own' ? goalName(o) : `${goalNum(o, o.left)} ${o.t === 'min' ? 'of ' + goalName(o).toLowerCase() : o.t === 'study' ? 'of study' : o.t === 'class' ? o.left === 1 ? 'class' : 'classes' : goalName(o).toLowerCase()}`).join(', ')}.` : '';
+  if (M === 'free') return r ? { say: a.g === 'phone' && ran >= 20 ? `${span(ran)} so far.` : 'No plan today. Your time is being recorded.' } : { say: 'No plan today. Tap an activity and it is recorded.', btn: chosen(T()) ? '' : '<button class="m" data-tab="plan">Choose a plan</button>' };
+  if (gs) { const c = goalList(T()).find(o => o.t === 'class'); return { say: gs, bar: c.v / c.n } }
+  if (M === 'goal' && (!sl || r)) { if (!goalsOf(T()).length) return { say: 'Objective day. Add what you want to finish today.', btn: '<button class="m" data-tab="plan">Add targets</button>' }; if (!L.length) return { say: 'Every target for today is reached.' }; const k = { class: 'class', study: 'self', steps: 'walk', quiz: 'quiz', min: g0.k }[g0.t]; return { say: r && a.g === 'phone' && ran >= 20 ? `${span(ran)} so far. ${left_}` : left_, btn: !r && k ? `<button class="m" data-bstart="${esc(k)}">Start ${esc(actOf(k).n.toLowerCase())}</button>` : '' } }
   if (r && sl && fits(sl, r.kind)) return { say: `On plan. ${sl.name} runs until ${clock12(sl.b)}.`, bar: (m - sl.a) / (sl.b - sl.a) };
   if (r && a.g === 'phone' && ran >= 20) return { say: sl ? `${span(ran)} so far, and the plan has ${sl.name} now.` : `${span(ran)} so far.${nx ? ` ${nx.name} is at ${clock12(nx.a)}.` : ''}`, btn: sl && go(sl, 'Switch to') };
   if (r && sl) return { say: `The plan has ${sl.name} until ${clock12(sl.b)}.`, btn: go(sl, 'Switch to') };
-  if (r) return { say: nx ? `Free time in the plan until ${nx.name} at ${clock12(nx.a)}.` : S.length ? 'Your plan for today is finished.' : 'No plan for today yet.' };
+  if (r) return { say: nx ? `Free time in the plan until ${nx.name} at ${clock12(nx.a)}.` : S.length ? 'Your plan for today is finished.' : 'Your timetable is still empty.' };
   if (sl) return { say: sl.act === 'sleep' ? `The plan has ${sl.name} now.` : `${sl.name} was planned for ${clock12(sl.a)}. It runs until ${clock12(sl.b)}.`, btn: go(sl, 'Start') };
   if (nx) return { say: `${nx.name} starts in ${span(Math.max(1, nx.a - m))}.`, btn: go(nx, 'Start') };
   return S.length ? { say: 'Your plan for today is finished.' } : { say: 'Set up today’s plan, and the panel will tell you what comes next.', btn: '<button class="m" data-tab="plan">Plan my day</button>' };
@@ -111,7 +99,7 @@ function hero() {
   return `<section class="x-hero ${idle ? 'idle' : 'g-' + (r ? a.g : 'health')}"><div class="h-top">${ico(r ? a.k : 'nap', 32)}<div><b>${esc(name)}</b><span>${esc(sub)}</span></div></div><div class="x-big" role="timer" id="big">${dig(bigText())}</div><div><p class="h-say">${esc(say)}</p>${bar >= 0 ? `<div class="h-bar" style="margin-top:8px"><i id="hbar" style="width:${Math.min(100, bar * 100)}%"></i></div>` : ''}</div><div class="h-btns">${btn}</div></section>`;
 }
 function strip() {
-  const S = slots(T()).filter(s => s.act !== 'sleep'), D = dayItems(T()).filter(x => !x.sleep), lo = Math.floor(Math.min(360, nowM(), ...S.map(s => s.a), ...D.map(x => x.a)) / 60) * 60, hi = Math.min(1440, Math.max(1290, nowM() + 20, ...S.map(s => s.b), ...D.map(x => x.b)) + 15), W = hi - lo, at = m => (m - lo) / W * 100, box = (c, a, b, k, n = '') => `<div class="${c} g-${actOf(k).g}" style="left:${at(a)}%;width:calc(${(b - a) / W * 100}% - 1px);${(b - a) / W < .045 ? 'padding:0' : ''}">${(b - a) / W >= .1 ? esc(n) : ''}</div>`;
+  const S = slots(T()).filter(s => !quiet_(s.act)), D = dayItems(T()).filter(x => !x.sleep), lo = Math.floor(Math.min(360, nowM(), ...S.map(s => s.a), ...D.map(x => x.a)) / 60) * 60, hi = Math.min(1440, Math.max(1290, nowM() + 20, ...S.map(s => s.b), ...D.map(x => x.b)) + 15), W = hi - lo, at = m => (m - lo) / W * 100, box = (c, a, b, k, n = '') => `<div class="${c} g-${actOf(k).g}" style="left:${at(a)}%;width:calc(${(b - a) / W * 100}% - 1px);${(b - a) / W < .045 ? 'padding:0' : ''}">${(b - a) / W >= .1 ? esc(n) : ''}</div>`;
   let h = ''; for (let m = Math.ceil(lo / 180) * 180; m < hi - 40; m += 180) h += `<em style="left:${at(m)}%">${clock12(m).replace(':00', '')}</em>`;
   return `<section class="x-strip" role="img" aria-label="Today: planned on top, done below">${S.map(s => box('s-p', s.a, s.b, s.act, s.name)).join('')}${D.map(x => box('s-d', x.a, Math.max(x.b, x.a + 2), x.kind)).join('')}${h}<i style="left:${at(nowM())}%"></i></section>`;
 }
@@ -119,19 +107,20 @@ const today_ = () => { let l = []; try { l = planItems() } catch { l = kv('tasks
 const tkRow = x => `<div class="tk ${x.done ? 'done' : ''}"><label><input type="checkbox" data-tk="${esc(x.k)}" ${x.done ? 'checked' : ''}><span>${esc(x.t)}${x.s && !x.own ? `<small>${esc(x.s)}</small>` : ''}</span></label>${x.own ? `<button data-tx="${esc(x.k)}" aria-label="Remove ${esc(x.t)}">×</button>` : ''}</div>`;
 function workBox() {
   const w = workOn(T()), g = goalMin(), p = plannedBy(nowM()), d = Math.round(w - p), any = slots(T()).some(s => counts(s.act));
+  if (!g) { const l = Array.from({ length: 7 }, (_, i) => workOn(iso(plus(new Date(), -i - 1)))).filter(x => x > 0), avg_ = l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0; return `<section class="x-work"><p><span><b>${span(w)}</b> worked today</span></p><p>${avg_ ? `<span>Your usual day: ${span(avg_)}</span>` : '<span>No plan today</span>'}</p></section>` }
   return `<section class="x-work"><p><span><b>${span(w)}</b> worked today</span><span>of ${span(g)}</span></p><div class="w-bar"><i style="width:${Math.min(100, w / g * 100)}%"></i>${any && p > 0 && p < g ? `<em style="left:${p / g * 100}%"></em>` : ''}</div><p>${w >= g ? '<span class="ahead">Goal reached</span>' : `<span>${span(g - w)} to go</span>`}${any && w < g ? d < -5 ? `<span class="behind">${span(-d)} behind plan</span>` : d > 5 ? `<span class="ahead">${span(d)} ahead of plan</span>` : '<span class="ahead">Level with plan</span>' : ''}</p></section>`;
 }
 const V = {
   now() {
     const m = nowM(), nx = slots(T()).find(s => s.a > m), l = today_().filter(x => !x.done), S = study(), d = new Date();
     return `<div class="x-now"><header class="clk"><b id="clk">${clockHtml()}</b><span>${d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}<br>${pl(S.dP, 'day')} to Prelims</span></header>${hero()}${workBox()}
-      <section class="x-next">${nx ? `<div><b>Next: ${esc(nx.name)}</b></div><span>${clock12(nx.a)}, in ${span(Math.max(1, nx.a - m))}</span>` : `<div><b>Nothing more planned</b></div><span>${pl(l.length, 'task')} left</span>`}</section>${strip()}<section class="x-also"><h2>${pauseOf(running()) ? 'On a break' : 'Also doing'}</h2>${sideBox()}</section>
+      <section class="x-next">${dayMode(T()) === 'goal' && goalsOf(T()).length ? (G => `<div><b>${G.filter(o => o.done).length} of ${G.length} targets</b></div><span>${G.filter(o => o.t !== 'own' && o.t !== 'class').slice(0, 1).map(o => `${goalNum(o, o.v)} of ${goalNum(o, o.n)}${o.t === 'steps' ? ' steps' : ''}`).join('') || G.filter(o => o.t === 'class').map(o => `Classes ${o.v} of ${o.n}`).join('')}</span>`)(goalList(T())) : dayMode(T()) === 'free' ? `<div><b>No plan today</b></div><span>${pl(l.length, 'task')} left</span>` : nx ? `<div><b>Next: ${esc(nx.name)}</b></div><span>${clock12(nx.a)}, in ${span(Math.max(1, nx.a - m))}</span>` : `<div><b>Nothing more planned</b></div><span>${pl(l.length, 'task')} left</span>`}</section>${strip()}<section class="x-also"><h2>${pauseOf(running()) ? 'On a break' : 'Also doing'}</h2>${sideBox()}</section>
       <section class="x-quick">${often(innerHeight >= 600 && innerWidth > innerHeight ? 8 : 4).map(tile).join('')}</section>
       <section class="todo1">${l.slice(0, 4).map(tkRow).join('') || '<p class="x-none">Every task for today is done.</p>'}</section></div>`;
   },
   plan() {
-    const k = iso(plus(new Date(), planDay)), C = check(k), mine = ownPlan(k), tasks = planDay ? kv('tasks', []).filter(x => x.d === k).map(x => ({ ...x, own: 1 })) : today_(), done = tasks.filter(x => x.done).length;
-    return `<div class="hd1"><h1>Plan</h1><div class="seg2" role="group" aria-label="Day"><button data-pd="0" aria-pressed="${!planDay}">Today</button><button data-pd="1" aria-pressed="${!!planDay}">Tomorrow</button></div></div><div class="x-two"><section><div class="hd1"><h2 style="margin:0 auto 0 0">Timetable</h2>${mine ? '<button class="sb" data-preset>Use my usual timetable</button>' : ''}<button class="sb go" data-pe="">Add a block</button></div><div>${C.map(s => `<div class="sl g-${actOf(s.act).g} ${s.on ? 'on' : ''} ${s.past ? 'past' : ''}"><time>${clock12(s.a)}<br>${clock12(s.b % 1440)}</time><button class="w" data-pe="${esc(s.id)}"><b>${esc(s.name)}</b><small>${span(s.b - s.a)}${s.st[1] ? `, <span class="${s.st[0]}">${s.st[1].toLowerCase()}</span>` : ''}</small></button>${!planDay && !s.past && s.act !== 'sleep' && running()?.kind !== s.act ? `<button class="sb ${s.on ? 'go' : ''}" data-bstart="${esc(s.act)}">Start</button>` : '<span></span>'}</div>`).join('') || '<p class="x-none">No blocks yet. Add your first one, or set a timetable for every day in Tarun OS, Settings.</p>'}</div></section>
+    const k = iso(plus(new Date(), planDay)), m = dayMode(k), C = check(k), tasks = planDay ? kv('tasks', []).filter(x => x.d === k).map(x => ({ ...x, own: 1 })) : today_(), done = tasks.filter(x => x.done).length;
+    return `<div class="hd1"><h1>Plan</h1><div class="seg2" role="group" aria-label="Day"><button data-pd="0" aria-pressed="${!planDay}">Today</button><button data-pd="1" aria-pressed="${!!planDay}">Tomorrow</button></div></div><div class="x-two"><section>${(DY.on = k, '')}<div class="d-modes" role="group" aria-label="Kind of day">${MODES.map(([v, n]) => `<button data-dm="${v}" aria-pressed="${(chosen(k) || m !== 'free') && m === v}"><b>${n}</b></button>`).join('')}</div>${m === 'time' ? `<div class="hd1"><h2 style="margin:0 auto 0 0">Timetable</h2><button class="sb" data-dpsrc>Use another</button><button class="sb go" data-pe="">Add a block</button></div>` : `<div class="d-in">${dayBody(k)}</div>`}<div>${C.map(s => `<div class="sl g-${actOf(s.act).g} ${s.on ? 'on' : ''} ${s.past ? 'past' : ''}"><time>${clock12(s.a)}<br>${clock12(s.b % 1440)}</time><button class="w" data-pe="${esc(s.id)}"><b>${esc(s.name)}</b><small>${span(s.b - s.a)}${s.st[1] ? `, <span class="${s.st[0]}">${s.st[1].toLowerCase()}</span>` : ''}</small></button>${!planDay && !s.past && !quiet_(s.act) && running()?.kind !== s.act ? `<button class="sb ${s.on ? 'go' : ''}" data-bstart="${esc(s.act)}">Start</button>` : '<span></span>'}</div>`).join('') || (m === 'time' ? '<p class="x-none">No blocks yet. Add one here, or arrange them by dragging in Tarun OS, My day.</p>' : '')}</div></section>
       <section><h2>Tasks${tasks.length ? `, ${done} of ${tasks.length} done` : ''}</h2><form class="x-add" id="bt"><input id="bt-t" placeholder="${planDay ? 'Add a task for tomorrow' : 'Add a task for today'}" aria-label="New task" maxlength="120" autocomplete="off" required><button class="sb go">Add</button></form>${planDay ? tasks.map(x => `<div class="tk"><span style="flex:1">${esc(x.t)}</span><button data-tx="${esc(x.k)}" aria-label="Remove ${esc(x.t)}">×</button></div>`).join('') : [...tasks].sort((a, b) => a.done - b.done).map(tkRow).join('')}</section></div>`;
   },
   log() {
@@ -156,21 +145,12 @@ function draw() {
 }
 const calm = () => !$('sheet')?.open && !document.activeElement?.matches?.('input:not([type=checkbox]),select,textarea');
 window.refreshUI = window.afterSetup = draw; window.onSync = () => { if (calm()) draw() };
-window.classEnded = () => toast('Class saved in your day. Add its topics in Tarun OS, Study log.', 6000);
+window.classEnded = () => toast(`${goalEnd() || 'Class saved in your day.'} Add its topics in Tarun OS, Study log.`, 6000); window.dayTold = t => toast(t, 5000);
 window.ateNow = () => toast('Eating noted. Add what you ate in Tarun OS, Health, Fuel.', 5000);
 window.moneySaved = v => { draw(); if (v) toast(`${inr(v.amount)} saved`) };
 
 // ---------- windows ----------
-function editSlot(id) {
-  const k = iso(plus(new Date(), planDay)), S = slots(k), s = S.find(x => x.id === id), n = Math.ceil(nowM() / 15) * 15, a0 = s ? s.from : hhmm(planDay ? S.at(-1)?.b % 1440 || 360 : Math.min(n, 1380)), b0 = s ? s.to : hhmm((tm(a0) + 60) % 1440);
-  const d = sheet(`<form class="form"><h2 class="full">${s ? 'Change this block' : 'Add a block'}</h2><label class="pick full"><span>Activity</span><select name="act">${actOptions(s?.act || 'class')}<option value="sleep" ${s?.act === 'sleep' ? 'selected' : ''}>Sleep</option></select></label>${inField('from', 'Starts', 'time', a0, 'required')}${inField('to', 'Ends', 'time', b0, 'required')}<label class="pick full"><span>Name (optional)</span><input name="name" value="${esc(s?.name || '')}" maxlength="40" placeholder="For example: Polity class"></label><p class="full small soft">This changes ${planDay ? 'tomorrow' : 'today'} only. Your usual timetable stays the same.</p><p class="err full" role="alert"></p><div class="row full"><button class="btn go">Save</button><button type="button" class="btn" data-shut>Cancel</button>${s ? '<button type="button" class="btn" id="sl-del">Remove</button>' : ''}</div></form>`, f => {
-    const a = tm(f.from.value), b = tm(f.to.value) || 1440; if (b <= a) return 'The end must be after the start. For a block past midnight, end it at 12:00 am.';
-    const hit = S.find(x => x.id !== id && a < x.b && b > x.a); if (hit) return `This overlaps ${hit.name}, ${clock12(hit.a)} to ${clock12(hit.b % 1440)}.`;
-    const typed = f.name.value.trim(), same = s && typed === s.name && f.act.value !== s.act;                             // a new activity gets its own name, unless you typed one
-    savePlan(k, [...S.filter(x => x.id !== id), { id: s?.id || newId('b'), from: f.from.value, to: f.to.value, act: f.act.value, name: !typed || same ? actOf(f.act.value).n : typed }]).then(draw);
-  });
-  const x = $('sl-del'); if (x) x.onclick = () => { savePlan(k, S.filter(q => q.id !== id)).then(draw); d.close() };
-}
+const editSlot = id => editBlock(iso(plus(new Date(), planDay)), id);
 function settings() {
   const B = setB(), O = opt(), sel = (n, l, v, o) => `<label class="pick"><span>${l}</span><select name="${n}">${o.map(([k, t]) => `<option value="${k}" ${+k === +v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
   sheet(`<form class="form"><h2 class="full">Panel settings</h2>${sel('goal', 'Work goal for a day', B.goal, [[0, 'From my timetable'], ...Array.from({ length: 14 }, (_, i) => [i + 2, i + 2 + ' hours'])])}${sel('dim', 'Rest the screen after', O.dim, [[1, '1 minute'], [3, '3 minutes'], [10, '10 minutes'], [0, 'Never']])}${sel('len', 'Focus round', O.len, [25, 30, 45, 50, 60, 90, 120].map(n => [n, n + ' minutes']))}${sel('brk', 'Break', O.brk, [5, 10, 15, 20, 30].map(n => [n, n + ' minutes']))}<div class="full"><p class="small soft">Counts as work</p><div class="a-kinds">${[...GROUPS_A.filter(g => g[0] !== 'other'), ['work', 'Work']].map(([g, n]) => `<label class="check"><input type="checkbox" name="count" value="${g}" ${B.count.includes(g) ? 'checked' : ''}>${n}</label>`).join('')}</div></div><div class="full"><p class="small soft">"Also doing" buttons: tick the ones that pause your class</p><div class="a-kinds">${SIDE.map(([g, n]) => `<label class="check"><input type="checkbox" name="pz" value="${g}" ${sideKeeps().includes(g) ? '' : 'checked'}>${n}</label>`).join('')}</div></div><label class="check full"><input type="checkbox" name="sound" ${O.sound ? 'checked' : ''}>Sound when a round ends</label><p class="full small"><a class="a-link" style="color:var(--link);min-height:44px" href="./">Open Tarun OS</a></p><p class="err full" role="alert"></p><div class="row full"><button class="btn go">Save</button><button type="button" class="btn" data-shut>Cancel</button></div></form>`, f => {
@@ -185,7 +165,6 @@ document.addEventListener('click', async e => {
   if (d.tab) { tab = d.tab; draw() }
   if (d.pd) { planDay = +d.pd; draw() }
   if ('pe' in d) editSlot(d.pe);
-  if ('preset' in d) { await savePlan0(); draw() }
   if (d.tx) { await setKv('tasks', kv('tasks', []).filter(x => x.k !== d.tx)); draw() }
   if (d.bstart) { const was = running(); navigator.vibrate?.(20); await startAct(d.bstart); tab = 'now'; draw(); if ((was?.kind === 'class' || pauseOf(was) === 'class') && d.bstart !== 'class') classEnded() }
   if (d.astart) tab = 'now';                                                          // act.js has already heard this tap and starts it
@@ -203,7 +182,6 @@ document.addEventListener('click', async e => {
   if ('set' in d) settings();
   if ('full' in d) { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => toast('Full screen is not available here. Add the page to your home screen instead.')) }
 });
-const savePlan0 = () => setKv('box-plan-' + iso(plus(new Date(), planDay)), null);
 document.addEventListener('change', async e => { const k = e.target.dataset.tk; if (!k) return; await setKv('ticks-' + T(), { ...ticks(), [k]: e.target.checked }); setTimeout(draw, 350) });
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'bt') return; e.preventDefault(); const t = $('bt-t').value.trim(); if (!t) return; $('bt-t').value = '';
@@ -238,19 +216,19 @@ const NEED = ['settings', 'health', 'classes'];
 let busy = false;
 async function full() {
   if (busy) return; busy = true; const c = changes;
-  try { await flush(); const got = await Promise.all(NEED.map(t => fetchAll(t))); if (c === changes) { NEED.forEach((t, i) => { state[t] = got[i] }); await applyOutbox(); NEED.forEach(t => devSet(cached(t), state[t])) } const a = state.activities, m = state.money; await loadNewer(); if (c !== changes) { state.activities = a; state.money = m } else lastFull = Date.now(); offline = false } catch { offline = true }
+  try { await flush(); const got = await Promise.all(NEED.map(t => fetchAll(t))); if (c === changes) { NEED.forEach((t, i) => { state[t] = got[i] }); await applyOutbox(); NEED.forEach(t => devSet(cached(t), state[t])) } const a = state.activities, m = state.money; await loadNewer(); await quizToday(); if (c !== changes) { state.activities = a; state.money = m } else lastFull = Date.now(); offline = false } catch { offline = true }
   busy = false; if (calm()) draw();
 }
 // Every 30 seconds only the last two days and today's plan are fetched, so it costs very little data.
 async function light() {
-  if (busy || document.hidden || !uid) return; if (Date.now() - lastFull > 30 * 6e4) return full(); busy = true; const c = changes, d0 = plus(new Date(), -2), was = JSON.stringify([state.activities.slice(-40), state.settings.length, kv('tasks'), ticks(), ownPlan(T()), state.health.at(-1)]);
+  if (busy || document.hidden || !uid) return; if (Date.now() - lastFull > 30 * 6e4) return full(); busy = true; const c = changes, d0 = plus(new Date(), -2), was = JSON.stringify([state.activities.slice(-40), state.settings.length, kv('tasks'), ticks(), ...planKeys().map(k => kv(k, 0)), state.classes.length, state.attempts.length, state.health.at(-1)]);
   try {
-    await flush(); const day = iso(plus(new Date(), 1)), [a, h, s] = await Promise.all([fetchAll('activities', q => q.gte('start_at', d0.toISOString())), fetchAll('health', q => q.gte('day', iso(d0))), sb.from('settings').select('key,value').in('key', ['tasks', 'routine', 'box', 'goals', 'act-kinds', 'overlap-ok', 'food-' + T(), 'ticks-' + T(), 'box-plan-' + T(), 'box-plan-' + day])]); if (s.error) throw s.error;
+    await flush(); const day = iso(plus(new Date(), 1)), [a, h, s, cl] = await Promise.all([fetchAll('activities', q => q.gte('start_at', d0.toISOString())), fetchAll('health', q => q.gte('day', iso(d0))), sb.from('settings').select('key,value').in('key', ['tasks', 'routine', 'box', 'goals', 'act-kinds', 'overlap-ok', 'food-' + T(), 'ticks-' + T(), ...planKeys()]), fetchAll('classes', q => q.gte('day', iso(d0))), quizToday()]); if (s.error) throw s.error;
     if (c === changes) {
-      state.activities = [...state.activities.filter(r => Date.parse(r.start_at) < +d0), ...a].sort((p, q) => Date.parse(p.start_at) - Date.parse(q.start_at)); state.health = [...state.health.filter(r => r.day < iso(d0)), ...h];
+      state.activities = [...state.activities.filter(r => Date.parse(r.start_at) < +d0), ...a].sort((p, q) => Date.parse(p.start_at) - Date.parse(q.start_at)); state.health = [...state.health.filter(r => r.day < iso(d0)), ...h]; { const have = new Set(cl.map(r => r.id)); state.classes = [...state.classes.filter(r => r.day < iso(d0) && !have.has(r.id)), ...cl] }
       for (const r of s.data) { const i = state.settings.findIndex(x => x.key === r.key); if (i < 0) state.settings.push(r); else state.settings[i] = { ...state.settings[i], ...r } } await applyOutbox();
     }
-    const back = offline; offline = false; if (calm() && (back || was !== JSON.stringify([state.activities.slice(-40), state.settings.length, kv('tasks'), ticks(), ownPlan(T()), state.health.at(-1)]))) draw();
+    const back = offline; offline = false; if (calm() && (back || was !== JSON.stringify([state.activities.slice(-40), state.settings.length, kv('tasks'), ticks(), ...planKeys().map(k => kv(k, 0)), state.classes.length, state.attempts.length, state.health.at(-1)]))) draw();
   } catch { if (!offline) { offline = true; if (calm()) draw() } }
   busy = false;
 }
