@@ -1,5 +1,5 @@
 {
- "at": "2026-12-30T11:35:10+05:30",
+ "at": "2026-12-30T20:30:16+05:30",
  "sources": [
   {
    "s": "PIB",
@@ -11,43 +11,43 @@
    "s": "RBI",
    "u": "https://www.rbi.org.in/pressreleases_rss.xml",
    "state": "ok",
-   "new": 0
+   "new": 1
   },
   {
    "s": "The Hindu",
    "u": "https://www.thehindu.com/news/national/feeder/default.rss",
    "state": "ok",
-   "new": 52
+   "new": 59
   },
   {
    "s": "The Hindu",
    "u": "https://www.thehindu.com/news/international/feeder/default.rss",
    "state": "ok",
-   "new": 26
+   "new": 14
   },
   {
    "s": "The Hindu editorial",
    "u": "https://www.thehindu.com/opinion/editorial/feeder/default.rss",
    "state": "ok",
-   "new": 3
+   "new": 1
   },
   {
    "s": "The Hindu opinion",
    "u": "https://www.thehindu.com/opinion/lead/feeder/default.rss",
    "state": "ok",
-   "new": 1
+   "new": 0
   },
   {
    "s": "The Hindu",
    "u": "https://www.thehindu.com/business/feeder/default.rss",
    "state": "ok",
-   "new": 14
+   "new": 12
   },
   {
    "s": "The Hindu",
    "u": "https://www.thehindu.com/sci-tech/feeder/default.rss",
    "state": "ok",
-   "new": 10
+   "new": 7
   },
   {
    "s": "Indian Express",
