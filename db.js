@@ -8,7 +8,7 @@ let needsSetup = false;
 const noTable = e => /PGRST205|42P01/.test(e?.code || '') || /schema cache|does not exist/i.test(e?.message || '');
 const state = Object.fromEntries(Object.keys(KEYS).map(t => [t, []]));
 const rowKey = (t, r) => KEYS[t].map(k => r[k]).join('|');
-let uid = '', unsent = 0, sendError = '';
+let uid = '', unsent = 0, sendError = '', edits = 0;
 
 // ---------- device copy (IndexedDB, or plain memory where the browser blocks it) ----------
 const mem = new Map();
@@ -62,15 +62,16 @@ async function loadQuestions(v = kv('questions-version', 0)) { state.questions =
 // ---------- writing ----------
 function place(t, row, gone) { const k = rowKey(t, row), i = state[t].findIndex(r => rowKey(t, r) === k); if (gone) { if (i >= 0) state[t].splice(i, 1) } else if (i >= 0) state[t][i] = { ...state[t][i], ...row }; else state[t].push(row) }
 async function applyOutbox() { for (const [, o] of await devList(uid + ':out:')) place(o.table, o.row, o.gone) }
-async function queue(table, row, gone) {
-  place(table, row, gone);
+// soft: "end this if it is still running". If another device already ended it, that end stays.
+async function queue(table, row, gone, soft = false) {
+  edits++; place(table, row, gone);
   const k = uid + ':out:' + table + ':' + rowKey(table, row), old = await devGet(k);
-  await devSet(k, { table, gone, row: old && !old.gone && !gone ? { ...old.row, ...row } : row, stamp: Date.now() + Math.random() });
+  await devSet(k, { table, gone, soft, row: old && !old.gone && !gone ? { ...old.row, ...row } : row, stamp: Date.now() + Math.random() });
   devSet(cached(table), state[table]); unsent++; push();
 }
 // Something saved in the last instant of a send would miss it, so look once more after each send.
 async function push() { await flush(); if (uid && !sendError && (await devList(uid + ':out:')).length) return push() }
-const put = (t, row) => queue(t, row, false), del = (t, row) => queue(t, row, true);
+const put = (t, row) => queue(t, row, false), endSoft = row => queue('activities', row, false, true), del = (t, row) => queue(t, row, true);
 let sendingNow = null;
 const flush = () => sendingNow ??= send().finally(() => { sendingNow = null });
 async function send() {
@@ -78,6 +79,10 @@ async function send() {
   while ((list = await devList(uid + ':out:')).length && !sendError) {          // look again after each round: something may have been added meanwhile
     for (const [k, o] of list) {
       try {
+        if (o.soft) {
+          const { data, error } = await sb.from(o.table).select('*').eq('id', o.row.id).retry(false); if (error) { sendError = error.message || 'No connection'; continue }
+          if (data[0]?.end_at) { delete data[0].user_id; if ((await devGet(k))?.stamp === o.stamp) { place(o.table, data[0]); await devDel(k) } continue }
+        }
         let q = o.gone ? sb.from(o.table).delete() : sb.from(o.table).upsert(o.row, { onConflict: 'user_id,' + KEYS[o.table].join(',') });
         if (o.gone) for (const c of KEYS[o.table]) q = q.eq(c, o.row[c]);
         const { error } = await q; if (error) { if (NEWER.includes(o.table) && noTable(error)) needsSetup = true; sendError = needsSetup && NEWER.includes(o.table) ? 'the new database step has not been run. Open Money to see how' : error.message || 'No connection'; continue }
@@ -89,6 +94,23 @@ async function send() {
 }
 addEventListener('online', () => flush());
 document.addEventListener('visibilitychange', () => { if (!document.hidden && unsent) flush() });
+
+// ---------- staying in step with the other devices ----------
+// Fetches only the last two days and a few settings, so it can run every 30 seconds. Answers true when something is different.
+let freshBusy = false;
+async function freshen(keys) {
+  if (freshBusy || !uid || document.hidden) return false; freshBusy = true;
+  try {
+    await flush(); const c = edits, now = new Date(), d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 2), day = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0') + '-' + String(d0.getDate()).padStart(2, '0');
+    const [s, h, k, a, m] = await Promise.all([sb.from('settings').select('*').in('key', keys), fetchAll('health', q => q.gte('day', day)), fetchAll('classes', q => q.gte('day', day)), needsSetup ? null : fetchAll('activities', q => q.gte('start_at', d0.toISOString())), needsSetup ? null : fetchAll('money', q => q.gte('day', day))]);
+    if (s.error) throw s.error; if (c !== edits) return false;                         // you changed something meanwhile: look again next time
+    const look = () => JSON.stringify([state.activities.filter(r => Date.parse(r.start_at) >= +d0).map(r => [r.id, r.kind, r.also, r.note, Date.parse(r.start_at), r.end_at && Date.parse(r.end_at)]).sort(), ...['health', 'classes', 'money'].map(t => state[t].filter(r => r.day >= day).map(r => Object.keys(r).sort().map(k => r[k])).sort()), keys.map(k => kv(k, null))]), was = look();
+    if (a) { const have = new Set(a.map(r => r.id)); state.activities = [...state.activities.filter(r => Date.parse(r.start_at) < +d0 && !have.has(r.id)), ...a] } if (m) state.money = [...state.money.filter(r => r.day < day), ...m];
+    state.health = [...state.health.filter(r => r.day < day), ...h]; { const have = new Set(k.map(r => r.id)); state.classes = [...state.classes.filter(r => r.day < day && !have.has(r.id)), ...k] }
+    for (const r of s.data) { delete r.user_id; place('settings', r) } await applyOutbox(); for (const t of ['activities', 'money', 'health', 'classes', 'settings']) devSet(cached(t), state[t]);
+    return was !== look();
+  } catch { return false } finally { freshBusy = false }
+}
 
 // ---------- small synced values ----------
 const kv = (k, d) => state.settings.find(r => r.key === k)?.value ?? d;

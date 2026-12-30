@@ -21,6 +21,7 @@ function draw() {
   scrollTo(0, y);
 }
 window.refreshUI = draw; window.afterSetup = draw; window.onSync = () => { if (!$('sheet')?.open && !document.activeElement?.matches?.('select')) draw() };
+window.ateNow = () => toast('What are you eating? <a href="./#fuel">Add it in Fuel</a>', 8000);
 window.classEnded = () => toast('Class saved in your day. <a href="./#log">Add its topics</a>', 7000);
 window.moneySaved = v => { draw(); if (v) toast(`${inr(v.amount)} saved`) };
 document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.tab) { tab = b.dataset.tab; local.set('day-tab', tab); draw(); scrollTo(0, 0) } if (b.dataset.go === 'health') location.href = 'sleep.html'; if (b.dataset.astart) scrollTo({ top: 0, behavior: 'smooth' }) });
@@ -32,5 +33,6 @@ async function refresh() {
 async function open_(user) { uid = user.id; $('login').hidden = true; for (const t of NEED) state[t] = await devGet(cached(t)) || []; await applyOutbox(); draw(); refresh() }
 $('user').value = window.LOGIN_EMAIL; document.documentElement.dataset.mode = local.get('mode', 'dark');
 $('login-form').onsubmit = async e => { e.preventDefault(); $('bad').textContent = ''; const { data, error } = await sb.auth.signInWithPassword({ email: window.LOGIN_EMAIL, password: $('pass').value }).catch(error => ({ error })); if (error) { $('bad').textContent = /invalid login/i.test(error.message) ? 'That passcode is not right.' : 'Could not open: ' + error.message; return } $('pass').value = ''; open_(data.user) };
+setInterval(async () => { if (await freshen(['act-kinds', 'box', 'overlap-ok', 'food-' + iso(new Date())]) && !document.querySelector('dialog[open]') && !document.activeElement?.matches?.('input,select,textarea')) draw() }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && uid) { draw(); refresh() } });
 sb.auth.getSession().then(({ data }) => { if (data.session) open_(data.session.user); else $('login').hidden = false });

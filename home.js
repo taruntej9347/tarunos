@@ -29,6 +29,7 @@ function drawHome() {
   el.innerHTML = `<div class="top"><div><h1>Good ${hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening'}, ${NAME}</h1><span class="soft">${S.dP} days to Prelims, ${S.dM} to Mains</span></div>
     <form id="find" role="search"><input id="find-q" aria-label="Search questions" placeholder="Search questions or topics"><button aria-label="Search"><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L20 20"/></svg></button></form>${modeSw()}</div>
   ${verseHero()}
+  ${fuelLine()}
   ${next ? `<p class="datebar"><b>${next[1]}:</b> ${niceY(from(next[0]))}, ${dd(from(next[0]), new Date()) ? 'in ' + pl(dd(from(next[0]), new Date()), 'day') : 'today'}</p>` : ''}
   <div class="bento">
     <div class="s8">${calCard()}</div><div class="s4 stack nowcol">${nowPanel()}</div>

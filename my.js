@@ -11,7 +11,7 @@ function dayGrid() {
   const k = calDay(), l = dayItems(k), n = new Date(), isT = k === iso(n), nm = n.getHours() * 60 + n.getMinutes(), pos = (a, b, m = 0) => `top:${a * H}px;height:${Math.max(m, (b - a) * H - 2)}px`, R = routine();
   return `<div class="c-scroll" id="c-s" tabindex="0" role="region" aria-label="Your day, hour by hour"><div class="c-day" data-grid="${k}" style="height:${1440 * H}px">${Array.from({ length: 24 }, (_, h) => `<div class="c-h" style="top:${h * 60 * H}px"><span>${h ? (h % 12 || 12) + (h < 12 ? ' am' : ' pm') : ''}</span></div>`).join('')}
     ${R.map(r => { const a = tm(r.from), b = tm(r.to) || 1440; return b > a ? `<div class="c-plan p-${FREE[r.kind] || 'o'}" style="${pos(a, b)}"><span ${(b - a) * H < 18 ? 'hidden' : ''}>${esc(r.short && DOES[r.kind] ? r.short : r.name)}</span></div>` : '' }).join('')}
-    ${l.map(x => { const a = actOf(x.kind), px = (x.b - x.a) * H, t = `${esc(a.n)}, ${clock12(x.a)} to ${x.run ? 'now' : clock12(x.b % 1440)}`; return `<button class="c-act g-${a.g} ${px < 34 ? 'thin' : ''} ${x.run ? 'live' : ''}" style="${pos(x.a, x.b, 13)}" ${x.sleep ? 'data-go="health"' : `data-aedit="${x.id}"`} aria-label="${t}" title="${t}">${px >= 13 ? `<b>${esc(a.n)}${x.also ? ' + ' + esc(actOf(x.also).n.toLowerCase()) : ''}</b><span>${px < 34 ? span(x.b - x.a) : `${clock12(x.a)} to ${x.run ? 'now' : clock12(x.b % 1440)}, ${span(x.b - x.a)}`}</span>` : ''}</button>` }).join('')}
+    ${l.map(x => { const a = actOf(x.kind), px = (x.b - x.a) * H, t = `${esc(nameOf(x))}, ${clock12(x.a)} to ${x.run ? 'now' : clock12(x.b % 1440)}`; return `<button class="c-act g-${a.g} ${px < 34 ? 'thin' : ''} ${x.run ? 'live' : ''}" style="${pos(x.a, x.b, 13)}" ${x.sleep ? 'data-go="health"' : `data-aedit="${x.id}"`} aria-label="${t}" title="${t}">${px >= 13 ? `<b>${esc(nameOf(x))}${x.also ? ' + ' + esc(alsoText(x.also)) : ''}</b><span>${px < 34 ? span(x.b - x.a) : `${clock12(x.a)} to ${x.run ? 'now' : clock12(x.b % 1440)}, ${span(x.b - x.a)}`}</span>` : ''}</button>` }).join('')}
     ${isT ? `<i class="c-now" style="top:${nm * H}px"></i>` : ''}</div></div><p class="small soft c-tip"><span class="c-k1"></span>What you did <span class="c-k2"></span>Your timetable. Tap an empty space to fill it in.</p>`;
 }
 function weekGrid() {
@@ -32,12 +32,50 @@ VIEW.myday = () => {
   const k = calDay(), l = dayItems(k), w = Array.from({ length: 7 }, (_, i) => dayTotals(iso(plus(new Date(), -i - 1)))).filter(x => x.logged), g = {}; for (const t of w) for (const x in t.g) g[x] = (g[x] || 0) + t.g[x];
   const R = realRoutine(), mx = Math.max(1, ...Object.values(g));
   return head('My day', 'Tap when you start something. Your real day fills in over your timetable.', '<button class="btn" data-akinds>Edit activities</button>')
-    + `<div class="bento"><div class="s8">${calCard()}</div><div class="s4 stack nowcol">${nowPanel()}</div>
+    + overlapCard() + `<div class="bento"><div class="s8">${calCard()}</div><div class="s4 stack nowcol">${nowPanel()}</div>
     <div class="s6 stack"><div class="panel"><h2>Plan against actual</h2>${checkRows(k)}</div></div><div class="s6 stack"><div class="panel"><h2>Where the day went</h2>${dayMix(k)}</div>
-    <div class="panel"><h2>Everything you logged</h2>${l.length ? `<div class="a-list">${[...l].reverse().map(itemRow).join('')}</div>` : '<p class="soft">Nothing logged for this day.</p>'}</div></div>
+    ${dayShort(k)}${breakCard()}<div class="panel"><h2>Everything you logged</h2>${l.length ? `<div class="a-list">${[...l].reverse().map(itemRow).join('')}</div>` : '<p class="soft">Nothing logged for this day.</p>'}</div></div>
     <div class="s12 panel"><h2>A usual day, last 7 days</h2>${w.length ? Object.entries(g).sort((a, b) => b[1] - a[1]).map(([x, m]) => `<div class="a-avg g-${x}"><span>${G_NAME[x]}</span><span class="track"><i style="width:${m / mx * 100}%"></i></span><b>${span(m / w.length)}</b></div>`).join('') + `<p class="small soft">Average of ${pl(w.length, 'day')} with entries.</p>` : '<p class="soft">Your averages appear after your first full day.</p>'}</div>
     <div class="s12 panel"><h2>A timetable that fits you</h2>${R.slots.length ? `<p>This is what you really do on most days, from your last ${R.days} logged days.</p><div class="r-list">${R.slots.map(s => `<div class="g-${actOf(s.k).g}"><span class="a-ic">${ico(s.k)}</span><b>${clock12(s.a)} to ${clock12(s.b % 1440)}</b><span>${esc(actOf(s.k).n)}</span></div>`).join('')}</div><button class="btn go" data-useroutine>Use this as my timetable</button>` : `<p>Log your days for a week, without changing anything. Then a timetable based on your real timings appears here, and you decide whether to use it.</p><div class="track r-prog"><i style="width:${Math.min(100, R.days / 7 * 100)}%"></i></div><p class="small soft">${Math.min(7, R.days)} of 7 full days logged. A day counts when at least 8 hours of it are logged.</p>`}</div></div>`;
 };
+
+// ---------- breaks in your classes, and the parts you missed ----------
+function breakCard() {
+  const seen = kv('missed-ok', {}), l = missedParts().filter(p => !seen[p.id]).reverse(), b = breakSum(); if (!l.length && !b.length) return '';
+  return `<div class="panel"><h2>Breaks during study, last 7 days</h2>${b.length ? `<p>${b.map(([k, m]) => `${esc(actOf(k).n)} <b>${span(m)}</b>`).join(', ')}</p>` : ''}${l.length ? `<h3>Class parts you missed</h3><p class="small soft">If the class was live, watch these parts in the recording, then tick them off.</p>${l.slice(0, 8).map(p => `<label class="check"><input type="checkbox" data-seen="${esc(p.id)}"><span><b>${esc(nameOf(p.cls))}, ${nice(new Date(p.s))}</b>, ${at12(p.s)} to ${at12(p.e)} <span class="soft">(${esc(actOf(p.kind).n.toLowerCase())})</span></span></label>`).join('')}` : ''}</div>`;
+}
+document.addEventListener('change', async e => { const id = e.target.dataset.seen; if (!id) return; await setKv('missed-ok', { ...kv('missed-ok', {}), [id]: 1 }); refreshUI() });
+
+// ---------- Study log: the hours come from the class you timed, so they are never typed twice ----------
+const TM = { day: '', ed: '', ids: new Set(), own: false };
+const timOf = id => { const v = kv('tim-' + id, null); return v?.p ? v : null };
+const timedOn = k => { const a = from(k).getTime(), b = plus(from(k), 1).getTime(); return sittings().filter(q => q.kind === 'class' && q.s >= a && q.s < b) };
+const usedBy = (q, but) => { const L = classLinks(), v = L[q.parts[0].id]; return v && v.id !== but ? v : null };
+function timedFor(ed, day) { TM.day = day; TM.ed = ed || ''; TM.own = false; const v = ed && timOf(ed), l = timedOn(day).filter(q => !q.live); TM.ids = new Set(v ? l.filter(q => v.p.includes(q.parts[0].id)).map(q => q.id) : ed ? [] : l.filter(q => !usedBy(q)).slice(0, 1).map(q => q.id)) }
+const timedMins = () => timedOn(TM.day).filter(q => TM.ids.has(q.id)).reduce((a, q) => a + q.mins, 0);
+const timedHours = () => Math.max(.1, Math.round(timedMins() / 60 * 100) / 100);
+function timedHtml() {
+  if (needsSetup) return ''; const l = timedOn(TM.day), one = q => { const u = usedBy(q, TM.ed), br = q.breaks.reduce((a, p) => { a[p.kind] = (a[p.kind] || 0) + (p.e - p.s) / 6e4; return a }, {}); return `<label class="t-one ${TM.ids.has(q.id) ? 'on' : ''}"><input type="checkbox" data-tm="${esc(q.id)}" ${TM.ids.has(q.id) ? 'checked' : ''} ${q.live || u ? 'disabled' : ''}><span><b>${at12(q.s)} to ${q.live ? 'now' : at12(q.e)}</b><small>${span(q.mins)} in class${Object.entries(br).map(([k, m]) => `, ${esc(actOf(k).n.toLowerCase())} ${span(m)}`).join('')}${q.live ? '. Still running' : u ? `. Already used for class ${u.n}` : ''}</small></span></label>` };
+  return `<p class="t-h">${l.length ? 'Timed on this day' : 'This day has no timed class'}</p>${l.length ? `<p class="small soft">Pick the one this class belongs to. Its time fills in the hours.</p><div class="t-list">${l.map(one).join('')}</div>` : ''}${TM.own ? `<div class="t-own"><label class="pick"><span>Started</span><input type="time" id="t-a"></label><label class="pick"><span>Ended</span><input type="time" id="t-b"></label></div><p class="small soft">This also adds the class to My Day. <button type="button" class="linkb" data-tmown>Skip this</button></p>` : `<button type="button" class="linkb" data-tmown>${l.length ? 'It was not one of these' : 'Add its start and end time (optional)'}</button>`}`;
+}
+const drawTimed = () => { const t = $('timed'); if (t && !t.contains(document.activeElement?.closest?.('input[type=time]'))) t.innerHTML = timedHtml() };
+const fillHours = () => { if (TM.ids.size) $('l-hrs').value = timedHours() };
+function ownTimes() {
+  if (!TM.own || !$('t-a')) return null; const a = $('t-a').value, b = $('t-b').value; if (!a && !b) return null; if (!a || !b) return { err: 'Please fill in both the start and the end time, or skip them.' };
+  const s = new Date(TM.day + 'T' + a).getTime(); let e = new Date(TM.day + 'T' + b).getTime(); if (e <= s) e += 864e5; if (e > Date.now() + 6e4) return { err: 'The end time is still in the future.' }; if (e - s > 12 * 36e5) return { err: 'That is longer than 12 hours. Please check the times.' };
+  const hit = entries().find(o => s < (o.run ? Date.now() : o.e) - 6e4 && e > o.s + 6e4); return hit ? { err: `At that time you already logged ${nameOf(hit)}, ${at12(hit.s)} to ${hit.run ? 'now' : at12(hit.e)}. Change one of them, so the same time is not counted twice.` } : { s, e };
+}
+async function saveTimed(id, n, sub, own) {
+  let p = timedOn(TM.day).filter(q => TM.ids.has(q.id)).flatMap(q => q.parts.map(x => x.id));
+  if (own) { const a = newId('a'); await put('activities', { id: a, kind: 'class', also: '', start_at: new Date(own.s).toISOString(), end_at: new Date(own.e).toISOString(), note: '' }); p = [...p, a] }
+  if (p.length || timOf(id)) await setKv('tim-' + id, p.length ? { id, n, sub, p } : {});
+}
+document.addEventListener('change', e => {
+  const t = e.target; if (t.dataset.tm) { t.checked ? TM.ids.add(t.dataset.tm) : TM.ids.delete(t.dataset.tm); if (t.checked) TM.own = false; drawTimed(); fillHours(); document.querySelector(`[data-tm="${CSS.escape(t.dataset.tm)}"]`)?.focus() }
+  if (t.id === 'l-date' && t.value) { timedFor(TM.ed, t.value); drawTimed(); fillHours() }
+  if (t.id === 't-a' || t.id === 't-b') { const o = ownTimes(); if (o?.s) $('l-hrs').value = Math.round((o.e - o.s) / 36e5 * 100) / 100 }
+});
+document.addEventListener('click', e => { if (!e.target.closest('[data-tmown]')) return; TM.own = !TM.own; if (TM.own) TM.ids.clear(); $('timed').innerHTML = timedHtml(); $('t-a')?.focus() });
 
 // ---------- money ----------
 const thisMonth = () => iso(new Date()).slice(0, 7), mon_ = () => MO.m || thisMonth(), monName = (m, y = 1) => from(m + '-01').toLocaleDateString('en-IN', { month: 'long', ...(y ? { year: 'numeric' } : {}) });

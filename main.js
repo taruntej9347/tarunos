@@ -1,5 +1,5 @@
 // The shell: signing in, moving between pages, and every button that is not part of the quiz.
-const GROUPS = { prelims: [['practice', 'Practice'], ['years', 'Year papers'], ['mock', 'Mock test'], ['mistakes', 'Mistakes']], stats: [['pace', 'Pace'], ['ready', 'Readiness'], ['analysis', 'Quiz'], ['day', 'Phone time'], ['week', 'Weekly report']], tools: [['calc', 'Prelims calculator'], ['stand', 'Where would I stand?'], ['cadre', 'Cadre simulation']], plan: [['myday', 'My day'], ['plan', "Today's plan"]], money: [['money', 'Overview'], ['mlist', 'Entries'], ['mplan', 'Budgets and goals'], ['myear', 'The year'], ['macc', 'Accounts']], register: [['reg', 'Overview'], ['explorer', 'Explorer'], ['stages', 'Exam stages'], ['repeats', 'Repeat rankers']] };
+const GROUPS = { prelims: [['practice', 'Practice'], ['years', 'Year papers'], ['mock', 'Mock test'], ['mistakes', 'Mistakes']], stats: [['pace', 'Pace'], ['ready', 'Readiness'], ['analysis', 'Quiz'], ['day', 'Phone time'], ['week', 'Weekly report']], tools: [['calc', 'Prelims calculator'], ['stand', 'Where would I stand?'], ['cadre', 'Cadre simulation']], plan: [['myday', 'My day'], ['plan', "Today's plan"]], health: [['health', 'Sleep and steps'], ['fuel', 'Fuel today'], ['cook', 'What can I cook?'], ['fweek', 'Week and shopping'], ['ftarget', 'My target']], money: [['money', 'Overview'], ['mlist', 'Entries'], ['mplan', 'Budgets and goals'], ['myear', 'The year'], ['macc', 'Accounts']], register: [['reg', 'Overview'], ['explorer', 'Explorer'], ['stages', 'Exam stages'], ['repeats', 'Repeat rankers']] };
 const SECTIONS = ['login', 'home', 'years', 'practice', 'quiz', 'result', 'analysis', 'page'];
 const groupOf = v => ['quiz', 'result'].includes(v) ? 'prelims' : Object.keys(GROUPS).find(g => GROUPS[g].some(x => x[0] === v)) || v;
 let now = 'login', paceRO;
@@ -64,7 +64,7 @@ document.addEventListener('click', e => {
   if (d.why) { UI.why = d.why; UI.misN = 15; return drawPage() }
   if (d.more) { if (d.more === 'reg') RU.n += 60; else UI[d.more] += 30; const y = scrollY; drawPage(); return scrollTo(0, y) }
   if ('edit' in d) { UI.edit = d.edit; drawPage(); return scrollTo({ top: 0 }) }
-  if (d.delclass) return sure('Delete this class?', 'It is removed from your log, pace and syllabus.', 'Delete', () => { del('classes', { id: d.delclass }); if (covOf(d.delclass)) setKv('cov-' + d.delclass, {}); UI.edit = ''; drawPage() });
+  if (d.delclass) return sure('Delete this class?', 'It is removed from your log, pace and syllabus.', 'Delete', () => { del('classes', { id: d.delclass }); if (timOf(d.delclass)) setKv('tim-' + d.delclass, {}); if (covOf(d.delclass)) setKv('cov-' + d.delclass, {}); UI.edit = ''; drawPage() });
   if (d.del) return sure('Delete this?', 'It cannot be brought back.', 'Delete', () => { del(d.del, { id: d.id }); drawPage() });
   if (d.untask) { setKv('tasks', kv('tasks', []).filter(x => x.k !== d.untask)); return now === 'home' ? drawHome() : drawPage() }
   if (d.go && !b.closest('#home')) show(d.go);
@@ -95,8 +95,10 @@ document.addEventListener('submit', e => {
     const ed = UI.edit, m = study().mods.find(x => x.code === v('l-mod')), no = +v('l-no'); if (!m) return msg('Import your syllabus in Settings first.');
     if (!ed && (no < m.start || no > m.end)) return msg(`${m.name} runs from class ${m.start} to ${m.end}. Please check the class number.`);
     if (!ed && state.classes.some(r => r.id === 'c' + no)) return msg(`Class ${no} is already in your log. Use Edit in the list below to change it.`);
+    const own = ownTimes(); if (own?.err) return msg(own.err);
     const id = ed || 'c' + no, topic = savePicked(id, v('l-topic')), chain = ed && UI.logMod === 'none', nx = chain && bare(), nextId = nx && (nx.find(r => r.class_no > no && r.id !== ed) || nx.find(r => r.id !== ed))?.id;
     put('classes', { ...(ed ? {} : { id: 'c' + no, class_no: no, module: m.code, subject: m.name }), ...(ed ? state.classes.find(r => r.id === ed) : {}), day: v('l-date'), topic, hours: +v('l-hrs') || 0, running: $('l-run').checked, short: $('l-sh').checked, mastered: $('l-ma').checked });
+    saveTimed(id, no, m.name, own).then(() => { if (now === 'log' && !UI.edit) { timedFor('', $('l-date').value); drawTimed(); fillHours() } });
     UI.edit = nextId || ''; drawPage(); if (chain) scrollTo(0, 0); drawGoal(); msg(nextId ? `Class ${no} saved. ${pl(bare().length, 'class')} left.` : ed ? 'Changes saved.' : 'Class saved. Your pace, syllabus and revision are updated too.');
   }
   if (f === 'health-form') { const n = i => v(i) === '' ? null : +v(i), day = v('h-d'); if (!v('h-b') !== !v('h-w')) return msg('Please fill in both the time you slept and the time you woke up.'); put('health', { day, bed: v('h-b') || null, wake: v('h-w') || null, steps: n('h-s') === null ? null : Math.round(n('h-s')), water: n('h-g'), exercise: n('h-e') }); drawPage(); msg('Saved. Your dashboard and tonight’s bedtime are updated.') }
@@ -110,6 +112,19 @@ document.addEventListener('submit', e => {
   if (f === 'pw-form') sb.auth.updateUser({ password: $('new-password').value }).then(({ error }) => { $('pw-msg').textContent = error ? error.message : 'Passcode changed.'; if (!error) $('new-password').value = '' });
 });
 
+// ---------- staying in step with the Tarun Box and the phone ----------
+// Pages with something half typed in them are left alone; they are fresh again the next time you open them.
+const LIVEPAGES = ['home', 'myday', 'fuel', 'fweek', 'money'], T0 = () => iso(new Date());
+const calmNow = () => !document.querySelector('dialog[open]') && !document.activeElement?.matches?.('input:not([type=checkbox]),textarea,select');
+let lastLoad = 0;
+async function stayFresh() {
+  if (!started || !uid || document.hidden || !lastLoad) return;
+  if (Date.now() - lastLoad > 20 * 6e4 && now !== 'quiz' && !unsent) { lastLoad = Date.now(); try { await loadLive(); fromState() } catch { return } if (LIVEPAGES.includes(now) && calmNow()) refreshUI(); return }
+  const diff = await freshen(['tasks', 'routine', 'box', 'act-kinds', 'goals', 'fuel', 'fuel-have', 'weights', 'overlap-ok', 'missed-ok', 'ticks-' + T0(), 'food-' + T0()]); if (!diff || now === 'quiz') return;
+  if (LIVEPAGES.includes(now) && calmNow()) refreshUI(); else if (now === 'log') drawTimed();
+}
+setInterval(stayFresh, 30000); document.addEventListener('visibilitychange', () => { if (!document.hidden) stayFresh() });
+
 // ---------- signing in ----------
 let started = false;
 async function start(user) {
@@ -117,11 +132,11 @@ async function start(user) {
   const want = location.hash.slice(1), first = want && (VIEW[want] || ['home', 'years', 'practice', 'analysis'].includes(want)) ? want : 'home', had = await loadCached();
   if (had) { fromState(); show(first) } else { show('page'); $('page').innerHTML = '<div class="panel"><p>Loading your data…</p></div>'; $('page').hidden = false }
   try {
-    await loadLive(); fromState(); const typing = document.activeElement?.matches?.('input,textarea,select');
+    await loadLive(); lastLoad = Date.now(); fromState(); const typing = document.activeElement?.matches?.('input,textarea,select');
     if (!had) show(state.classes.length || Q.length ? first : 'settings'); else if (now !== 'quiz' && !typing) { const y = scrollY; show(now === 'result' ? 'home' : now); scrollTo(0, y) }
     if (!Q.length && !state.classes.length && !state.settings.length) { busy = 'Welcome. Choose “Import data file” to bring in your classes, questions and results.'; drawPage() }
   } catch (e) {
-    if (!had) $('page').innerHTML = panel('Your data could not be loaded', `<p>${esc(/relation|schema cache|permission denied/i.test(e.message) ? 'The database is not set up yet. Run the setup file in the Supabase SQL Editor, then reload this page.' : e.message)}</p>`);
+    lastLoad = 1; if (!had) $('page').innerHTML = panel('Your data could not be loaded', `<p>${esc(/relation|schema cache|permission denied/i.test(e.message) ? 'The database is not set up yet. Run the setup file in the Supabase SQL Editor, then reload this page.' : e.message)}</p>`);
     else { $('note').hidden = false; $('note').firstElementChild.textContent = 'You are offline, so this is the copy saved on this device.' }
   }
 }

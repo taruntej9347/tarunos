@@ -15,7 +15,7 @@ const toast = (h, ms = 4000) => { const t = $('toast'); t.innerHTML = h; t.hidde
 
 // ---------- what counts as work ----------
 const counts = k => { const a = actOf(k), c = setB().count; return c.includes(a.g) || (a.k === 'work' && c.includes('work')) };
-const workOn = k => dayItems(k).filter(x => !x.sleep && counts(x.kind)).reduce((a, x) => a + x.b - x.a, 0);
+const workOn = k => dayItems(k).filter(x => !x.sleep && counts(x.kind)).reduce((a, x) => a + x.m, 0);
 
 // ---------- the plan: your timetable, or a copy of it once you change that one day ----------
 const FROM = { class: 'class', quiz: 'quiz', revise: 'revise', news: 'news', gym: 'walk', pray: 'prayer' };
@@ -55,6 +55,18 @@ function advice() {
   return S.length ? { say: 'Your plan for today is finished.' } : { say: 'Set up today’s plan, and the panel will tell you what comes next.', btn: '<button class="m" data-tab="plan">Plan my day</button>' };
 }
 
+// ---------- a break in the middle of something: did you forget to come back? ----------
+let snooze = { id: '', at: 0 }; const ASK = 20;                                             // minutes
+const overdue = () => { const r = running(); return !!pauseOf(r) && Date.now() > (snooze.id === r.id ? snooze.at : r.s + ASK * 6e4) };
+let askedFor = '';
+function breakTick() { const r = running(); if (!overdue()) return false; const k = r.id + snooze.at; if (askedFor === k) return false; askedFor = k; chime(); return true }
+function wasBack() {
+  const r = running(), p = pauseOf(r); if (!p) return; const d = new Date(Math.min(Date.now(), r.s + 10 * 6e4));
+  sheet(`<form class="form"><h2 class="full">When did you go back?</h2><p class="full soft">The ${esc(actOf(r.kind).n.toLowerCase())} started at ${at12(r.s)}.</p>${inField('t', `Back to ${esc(actOf(p).n.toLowerCase())} at`, 'time', hhmm(d.getHours() * 60 + d.getMinutes()), 'required')}<p class="err full" role="alert"></p><div class="row full"><button class="btn go">Save</button><button type="button" class="btn" data-shut>Cancel</button></div></form>`, f => {
+    const [h, m] = f.t.value.split(':'), t = new Date(r.s); t.setHours(+h, +m, 0, 0); if (+t < r.s - 6e4) t.setDate(t.getDate() + 1); if (+t > Date.now() + 6e4) return 'That time is before the break started, or still to come.'; backAct(Math.min(+t, Date.now())).then(draw);
+  });
+}
+
 // ---------- focus rounds: work, then a short break ----------
 const saveFocus = f => { focus = f; local.set('box-focus', f) };
 const rounds = () => { const r = local.get('box-rounds', {}); return r.d === T() ? r.n : 0 };
@@ -69,6 +81,8 @@ async function startFocus() {
 }
 function focusTick() {
   if (!focus) return false; const r = running(), t = Date.now();
+  if (focus.ph === 'work' && pauseOf(r) === focus.act) { if (!focus.hold) saveFocus({ ...focus, hold: Math.max(1000, focus.end - t) }); return false }      // a call pauses the round too
+  if (focus.hold && r?.kind === focus.act) { saveFocus({ ...focus, end: t + focus.hold, hold: 0 }); return true }
   if ((focus.ph === 'work' || focus.ph === 'ask') && r?.kind !== focus.act) { saveFocus(null); return true }                 // you stopped or switched, so the round is over
   if ((focus.ph === 'break' || focus.ph === 'back') && r) { saveFocus(null); return true }
   if (t < focus.end || focus.ph === 'ask' || focus.ph === 'back') return false;
@@ -80,17 +94,18 @@ function focusTick() {
 // ---------- drawing ----------
 const dig = s => [...s].map(c => /\d/.test(c) ? `<i>${c}</i>` : `<u>${c}</u>`).join(''), p2 = n => String(n).padStart(2, '0');
 const hms = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600); return (h ? h + ':' + p2(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + p2(s % 60) };
-const left = () => focus && (focus.ph === 'work' || focus.ph === 'break');
-const bigText = () => { const r = running(); return left() ? hms(focus.end - Date.now() + 999) : r ? hms(Date.now() - r.s) : '0:00' };
+const left = () => focus && !focus.hold && !isPause(running()) && (focus.ph === 'work' || focus.ph === 'break');
+const bigText = () => { const r = running(); return left() ? hms(focus.end - Date.now() + 999) : r ? hms(Date.now() - r.s + (isPause(r) ? 0 : runBase(r))) : '0:00' };
 const clockHtml = () => { const d = new Date(), h = d.getHours(); return `${h % 12 || 12}:${p2(d.getMinutes())}` + `<small>${h < 12 ? 'am' : 'pm'}</small>` };
 function hero() {
-  const r = running(), A = advice(), a = r && actOf(r.kind), since = r && (d => clock12(d.getHours() * 60 + d.getMinutes()))(new Date(r.s)), f = focus?.ph, more = '<button data-tab="log">' + (r ? 'Switch' : 'Pick activity') + '</button>';
+  const r = running(), A = advice(), a = r && actOf(r.kind), par = pauseOf(r), back = par && actOf(par), q = r && sittingOf(r.id), since = r && at12(q ? q.s : r.s), f = par ? '' : focus?.ph, more = '<button data-tab="log">' + (r ? 'Switch' : 'Pick activity') + '</button>';
   let name, sub, say = A.say, btn, bar = A.bar;
-  if (f === 'work') { name = a.n; sub = `Focus round ${rounds() + 1}, time left`; bar = 1 - (focus.end - Date.now()) / (focus.len * 6e4); say = `Started at ${since}. A ${opt().brk} minute break comes next.`; btn = '<button class="m" data-f="end">End round</button><button data-bstop>Stop</button>' }
+  if (par) { const late = overdue(); name = `${back.n} paused`; sub = `${a.n}, since ${at12(r.s)}`; bar = undefined; say = late ? `Still on the ${a.k === 'call' ? 'call' : 'break'}? ${span((Date.now() - r.s) / 6e4)} so far.` : `${span(runBase(r) / 6e4)} of ${back.n.toLowerCase()} done before this.`; btn = `<button class="m" data-aret>Back to ${esc(back.n.toLowerCase())}</button>${late ? '<button data-snooze>Still on it</button><button data-wasback>I went back earlier</button>' : '<button data-bstop>End both</button>'}` }
+  else if (f === 'work') { name = a.n; sub = `Focus round ${rounds() + 1}, time left`; bar = 1 - (focus.end - Date.now()) / (focus.len * 6e4); say = `Started at ${since}. A ${opt().brk} minute break comes next.`; btn = '<button class="m" data-f="end">End round</button><button data-bstop>Stop</button>' }
   else if (f === 'ask') { name = a.n; sub = 'Round finished'; say = `${focus.len} minutes done, ${pl(rounds(), 'round')} today. Take a break?`; btn = `<button class="m" data-f="break">${opt().brk} minute break</button><button data-f="go">Another round</button><button data-f="end">Keep going</button>` }
   else if (f === 'break') { name = 'Break'; sub = 'Time left'; say = `Stand up, drink water. ${actOf(focus.act).n} is next.`; btn = `<button class="m" data-f="back">Back to ${esc(actOf(focus.act).n.toLowerCase())}</button><button data-f="end">Finish</button>` }
   else if (f === 'back') { name = 'Break is over'; sub = 'Ready for the next round?'; say = `${pl(rounds(), 'round')} done today.`; btn = `<button class="m" data-f="back">Back to ${esc(actOf(focus.act).n.toLowerCase())}</button><button data-f="end">Finish</button>` }
-  else if (r) { name = a.n + (r.also ? ' and ' + actOf(r.also).n.toLowerCase() : ''); sub = `Since ${since}`; btn = `${A.btn || ''}<button ${A.btn ? '' : 'class="m"'} data-bstop>Stop</button><button data-f="start">Focus ${opt().len}m</button>${more}<button data-aedit="${esc(r.id)}">Edit</button>` }
+  else if (r) { name = a.n + (r.also ? ' and ' + alsoText(r.also) : ''); sub = q?.breaks.length ? `Since ${since}, breaks taken out` : `Since ${since}`; btn = `${A.btn || ''}<button ${A.btn ? '' : 'class="m"'} data-bstop>Stop</button><button data-f="start">Focus ${opt().len}m</button>${more}<button data-aedit="${esc(r.id)}">Edit</button>` }
   else { name = 'Nothing is running'; sub = 'Your time is not being counted'; btn = `${A.btn || ''}<button data-f="start">Focus ${opt().len}m</button>${more}` }
   const idle = !r && !f;
   return `<section class="x-hero ${idle ? 'idle' : 'g-' + (r ? a.g : 'health')}"><div class="h-top">${ico(r ? a.k : 'nap', 32)}<div><b>${esc(name)}</b><span>${esc(sub)}</span></div></div><div class="x-big" role="timer" id="big">${dig(bigText())}</div><div><p class="h-say">${esc(say)}</p>${bar >= 0 ? `<div class="h-bar" style="margin-top:8px"><i id="hbar" style="width:${Math.min(100, bar * 100)}%"></i></div>` : ''}</div><div class="h-btns">${btn}</div></section>`;
@@ -110,7 +125,7 @@ const V = {
   now() {
     const m = nowM(), nx = slots(T()).find(s => s.a > m), l = today_().filter(x => !x.done), S = study(), d = new Date();
     return `<div class="x-now"><header class="clk"><b id="clk">${clockHtml()}</b><span>${d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}<br>${pl(S.dP, 'day')} to Prelims</span></header>${hero()}${workBox()}
-      <section class="x-next">${nx ? `<div><b>Next: ${esc(nx.name)}</b></div><span>${clock12(nx.a)}, in ${span(Math.max(1, nx.a - m))}</span>` : `<div><b>Nothing more planned</b></div><span>${pl(l.length, 'task')} left</span>`}</section>${strip()}
+      <section class="x-next">${nx ? `<div><b>Next: ${esc(nx.name)}</b></div><span>${clock12(nx.a)}, in ${span(Math.max(1, nx.a - m))}</span>` : `<div><b>Nothing more planned</b></div><span>${pl(l.length, 'task')} left</span>`}</section>${strip()}<section class="x-also"><h2>${pauseOf(running()) ? 'On a break' : 'Also doing'}</h2>${sideBox()}</section>
       <section class="x-quick">${often(innerHeight >= 600 && innerWidth > innerHeight ? 8 : 4).map(tile).join('')}</section>
       <section class="todo1">${l.slice(0, 4).map(tkRow).join('') || '<p class="x-none">Every task for today is done.</p>'}</section></div>`;
   },
@@ -125,9 +140,9 @@ const V = {
   },
   today() {
     const k = T(), t = dayTotals(k), H = state.health.find(h => h.day === k), P = sleepPlan(), kinds = Object.entries(t.kinds).filter(x => x[0] !== 'sleep').sort((a, b) => b[1] - a[1]), top = kinds[0]?.[1] || 1, wk = Array.from({ length: 7 }, (_, i) => { const d = plus(new Date(), i - 6); return [d, workOn(iso(d))] }), mx = Math.max(60, ...wk.map(x => x[1]));
-    const spent = txns().filter(x => x.day === k && x.type === 'expense').reduce((a, x) => a + x.amount, 0), long = Math.max(0, ...t.l.filter(x => !x.sleep && counts(x.kind)).map(x => x.b - x.a));
+    const spent = txns().filter(x => x.day === k && x.type === 'expense').reduce((a, x) => a + x.amount, 0), long = Math.max(0, ...sittings(from(k).getTime()).filter(q => counts(q.kind)).map(q => q.mins)), brk = breakSum(), miss = missedParts(1).filter(p => p.s >= from(k).getTime());
     return `<div class="hd1"><h1>Today</h1><button class="sb" data-madd="expense">Add expense</button><button class="sb" data-set>Panel settings</button><button class="sb" data-full>Full screen</button></div><div class="x-two"><section><div class="x-nums"><div><b>${span(workOn(k))}</b>Worked</div><div><b>${span(long)}</b>Longest stretch</div><div><b>${rounds()}</b>Focus rounds</div><div><b>${P?.fresh ? hm(P.last.len) : '–'}</b>Sleep</div><div><b>${H?.steps != null ? H.steps.toLocaleString('en-IN') : '–'}</b>Steps</div><div><b>${inr(spent)}</b>Spent</div><div><b>${span(t.g.phone || 0)}</b>On the phone</div><div><b>${span(t.gap)}</b>Not logged</div><div><b>${pl(streak(), 'day')}</b>Class streak</div></div>
-      <h2>Where the time went</h2>${kinds.map(([a, m]) => `<div class="kb g-${actOf(a).g}"><span>${esc(actOf(a).n)}</span><i style="width:${Math.max(2, m / top * 100)}%"></i><b>${span(m)}</b></div>`).join('') || '<p class="x-none">Nothing logged yet today.</p>'}</section>
+      <h2>Where the time went</h2>${kinds.map(([a, m]) => `<div class="kb g-${actOf(a).g}"><span>${esc(actOf(a).n)}</span><i style="width:${Math.max(2, m / top * 100)}%"></i><b>${span(m)}</b></div>`).join('') || '<p class="x-none">Nothing logged yet today.</p>'}${miss.length ? `<h2 style="margin-top:24px">Class parts you missed today</h2>${miss.map(p => `<p class="x-miss"><b>${at12(p.s)} to ${at12(p.e)}</b> ${esc(actOf(p.kind).n.toLowerCase())}</p>`).join('')}` : ''}${brk.length ? `<h2 style="margin-top:24px">Breaks during study, last 7 days</h2><p class="x-miss">${brk.map(([b, m]) => `${esc(actOf(b).n)} <b>${span(m)}</b>`).join(', ')}</p>` : ''}</section>
       <section><h2>Work in the last 7 days</h2><div class="wk">${wk.map(([d, m], i) => `<div class="${i === 6 ? 't' : ''}">${m >= 1 ? (m / 60).toFixed(1) + 'h' : ''}<i style="height:${m / mx * 86}px"></i>${d.toLocaleDateString('en-IN', { weekday: 'short' })}</div>`).join('')}</div><h2 style="margin-top:24px">Entries</h2><div class="a-list">${[...t.l].reverse().map(x => itemRow(x)).join('')}</div></section></div>`;
   }
 };
@@ -142,6 +157,7 @@ function draw() {
 const calm = () => !$('sheet')?.open && !document.activeElement?.matches?.('input:not([type=checkbox]),select,textarea');
 window.refreshUI = window.afterSetup = draw; window.onSync = () => { if (calm()) draw() };
 window.classEnded = () => toast('Class saved in your day. Add its topics in Tarun OS, Study log.', 6000);
+window.ateNow = () => toast('Eating noted. Add what you ate in Tarun OS, Health, Fuel.', 5000);
 window.moneySaved = v => { draw(); if (v) toast(`${inr(v.amount)} saved`) };
 
 // ---------- windows ----------
@@ -157,9 +173,9 @@ function editSlot(id) {
 }
 function settings() {
   const B = setB(), O = opt(), sel = (n, l, v, o) => `<label class="pick"><span>${l}</span><select name="${n}">${o.map(([k, t]) => `<option value="${k}" ${+k === +v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
-  sheet(`<form class="form"><h2 class="full">Panel settings</h2>${sel('goal', 'Work goal for a day', B.goal, [[0, 'From my timetable'], ...Array.from({ length: 14 }, (_, i) => [i + 2, i + 2 + ' hours'])])}${sel('dim', 'Rest the screen after', O.dim, [[1, '1 minute'], [3, '3 minutes'], [10, '10 minutes'], [0, 'Never']])}${sel('len', 'Focus round', O.len, [25, 30, 45, 50, 60, 90, 120].map(n => [n, n + ' minutes']))}${sel('brk', 'Break', O.brk, [5, 10, 15, 20, 30].map(n => [n, n + ' minutes']))}<div class="full"><p class="small soft">Counts as work</p><div class="a-kinds">${[...GROUPS_A.filter(g => g[0] !== 'other'), ['work', 'Work']].map(([g, n]) => `<label class="check"><input type="checkbox" name="count" value="${g}" ${B.count.includes(g) ? 'checked' : ''}>${n}</label>`).join('')}</div></div><label class="check full"><input type="checkbox" name="sound" ${O.sound ? 'checked' : ''}>Sound when a round ends</label><p class="full small"><a class="a-link" style="color:var(--link);min-height:44px" href="./">Open Tarun OS</a></p><p class="err full" role="alert"></p><div class="row full"><button class="btn go">Save</button><button type="button" class="btn" data-shut>Cancel</button></div></form>`, f => {
+  sheet(`<form class="form"><h2 class="full">Panel settings</h2>${sel('goal', 'Work goal for a day', B.goal, [[0, 'From my timetable'], ...Array.from({ length: 14 }, (_, i) => [i + 2, i + 2 + ' hours'])])}${sel('dim', 'Rest the screen after', O.dim, [[1, '1 minute'], [3, '3 minutes'], [10, '10 minutes'], [0, 'Never']])}${sel('len', 'Focus round', O.len, [25, 30, 45, 50, 60, 90, 120].map(n => [n, n + ' minutes']))}${sel('brk', 'Break', O.brk, [5, 10, 15, 20, 30].map(n => [n, n + ' minutes']))}<div class="full"><p class="small soft">Counts as work</p><div class="a-kinds">${[...GROUPS_A.filter(g => g[0] !== 'other'), ['work', 'Work']].map(([g, n]) => `<label class="check"><input type="checkbox" name="count" value="${g}" ${B.count.includes(g) ? 'checked' : ''}>${n}</label>`).join('')}</div></div><div class="full"><p class="small soft">"Also doing" buttons: tick the ones that pause your class</p><div class="a-kinds">${SIDE.map(([g, n]) => `<label class="check"><input type="checkbox" name="pz" value="${g}" ${sideKeeps().includes(g) ? '' : 'checked'}>${n}</label>`).join('')}</div></div><label class="check full"><input type="checkbox" name="sound" ${O.sound ? 'checked' : ''}>Sound when a round ends</label><p class="full small"><a class="a-link" style="color:var(--link);min-height:44px" href="./">Open Tarun OS</a></p><p class="err full" role="alert"></p><div class="row full"><button class="btn go">Save</button><button type="button" class="btn" data-shut>Cancel</button></div></form>`, f => {
     const c = [...f.querySelectorAll('[name=count]:checked')].map(i => i.value); if (!c.length) return 'Tick at least one thing that counts as work.';
-    local.set('box', { dim: +f.dim.value, len: +f.len.value, brk: +f.brk.value, sound: f.sound.checked }); setKv('box', { goal: +f.goal.value, count: c }).then(draw);
+    local.set('box', { dim: +f.dim.value, len: +f.len.value, brk: +f.brk.value, sound: f.sound.checked }); const pz = [...f.querySelectorAll('[name=pz]:checked')].map(i => i.value); setKv('box', { goal: +f.goal.value, count: c, side: SIDE.map(s => s[0]).filter(s => !pz.includes(s)) }).then(draw);
   });
 }
 
@@ -171,9 +187,11 @@ document.addEventListener('click', async e => {
   if ('pe' in d) editSlot(d.pe);
   if ('preset' in d) { await savePlan0(); draw() }
   if (d.tx) { await setKv('tasks', kv('tasks', []).filter(x => x.k !== d.tx)); draw() }
-  if (d.bstart) { const was = running(); navigator.vibrate?.(20); await startAct(d.bstart); tab = 'now'; draw(); if (was?.kind === 'class' && d.bstart !== 'class') classEnded() }
+  if (d.bstart) { const was = running(); navigator.vibrate?.(20); await startAct(d.bstart); tab = 'now'; draw(); if ((was?.kind === 'class' || pauseOf(was) === 'class') && d.bstart !== 'class') classEnded() }
   if (d.astart) tab = 'now';                                                          // act.js has already heard this tap and starts it
-  if ('bstop' in d) { const was = running(); navigator.vibrate?.(20); await stopAct(); focusTick(); draw(); if (was?.kind === 'class') classEnded() }
+  if ('bstop' in d) { const was = running(); navigator.vibrate?.(20); await stopAct(); focusTick(); draw(); if (was?.kind === 'class' || pauseOf(was) === 'class') classEnded() }
+  if ('snooze' in d) { snooze = { id: running()?.id, at: Date.now() + ASK * 6e4 }; draw() }
+  if ('wasback' in d) wasBack();
   if (d.f) {
     sound();
     if (d.f === 'start' || d.f === 'go') await startFocus();
@@ -205,7 +223,7 @@ for (const x of ['pointerdown', 'keydown', 'wheel']) addEventListener(x, () => {
 
 let min0 = -1;
 setInterval(() => {
-  if (!uid || document.hidden) return; const d = new Date(), amb = !$('wake').hidden, flip = focusTick();
+  if (!uid || document.hidden) return; const d = new Date(), amb = !$('wake').hidden, flip = focusTick() | breakTick();
   if (flip && calm()) draw();
   if ($('big')) { const h = dig(bigText()); if ($('big').innerHTML !== h) $('big').innerHTML = h }
   if (d.getMinutes() !== min0) {
@@ -227,7 +245,7 @@ async function full() {
 async function light() {
   if (busy || document.hidden || !uid) return; if (Date.now() - lastFull > 30 * 6e4) return full(); busy = true; const c = changes, d0 = plus(new Date(), -2), was = JSON.stringify([state.activities.slice(-40), state.settings.length, kv('tasks'), ticks(), ownPlan(T()), state.health.at(-1)]);
   try {
-    await flush(); const day = iso(plus(new Date(), 1)), [a, h, s] = await Promise.all([fetchAll('activities', q => q.gte('start_at', d0.toISOString())), fetchAll('health', q => q.gte('day', iso(d0))), sb.from('settings').select('key,value').in('key', ['tasks', 'routine', 'box', 'goals', 'act-kinds', 'ticks-' + T(), 'box-plan-' + T(), 'box-plan-' + day])]); if (s.error) throw s.error;
+    await flush(); const day = iso(plus(new Date(), 1)), [a, h, s] = await Promise.all([fetchAll('activities', q => q.gte('start_at', d0.toISOString())), fetchAll('health', q => q.gte('day', iso(d0))), sb.from('settings').select('key,value').in('key', ['tasks', 'routine', 'box', 'goals', 'act-kinds', 'overlap-ok', 'food-' + T(), 'ticks-' + T(), 'box-plan-' + T(), 'box-plan-' + day])]); if (s.error) throw s.error;
     if (c === changes) {
       state.activities = [...state.activities.filter(r => Date.parse(r.start_at) < +d0), ...a].sort((p, q) => Date.parse(p.start_at) - Date.parse(q.start_at)); state.health = [...state.health.filter(r => r.day < iso(d0)), ...h];
       for (const r of s.data) { const i = state.settings.findIndex(x => x.key === r.key); if (i < 0) state.settings.push(r); else state.settings[i] = { ...state.settings[i], ...r } } await applyOutbox();
