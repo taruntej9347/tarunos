@@ -1,7 +1,7 @@
 """Tarun OS current affairs. GitHub runs this a few times a day (see .github/workflows/news.yml).
 It reads the public news feeds below and keeps only the headline, link, source and date, sorted into GS 1 to 4.
 It uses no passwords and never touches your study data. To add or remove a source, edit FEEDS."""
-import hashlib, html, json, os, re, sys, urllib.request, urllib.robotparser
+import hashlib, html, json, os, re, sys, time, urllib.request, urllib.robotparser
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlsplit
@@ -11,7 +11,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 AGENT = 'Mozilla/5.0 (compatible; TarunOS-news/1.0; personal study reader)'
 # source, feed address, paper and topic to use when the words in the headline do not decide (0 = leave it unsorted)
 FEEDS = [
-    ('PIB', 'https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3', 0, ''),
+    ('PIB', 'https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3&reg=3', 0, ''),      # without reg=3 at the end, PIB sends the Hindi list
     ('RBI', 'https://www.rbi.org.in/pressreleases_rss.xml', 3, 'Economy'),
     ('The Hindu', 'https://www.thehindu.com/news/national/feeder/default.rss', 0, ''),
     ('The Hindu', 'https://www.thehindu.com/news/international/feeder/default.rss', 0, ''),
@@ -103,6 +103,27 @@ def read_feed(raw, now):
         if title and re.match(r'https?://', link): out.append((title[:300], link, when(f.get('pubDate') or f.get('published') or f.get('updated') or f.get('date') or '', now)))
     return out
 
+# PIB is slow at times, and can switch to Hindi. So: try the feed twice, then PIB's own page of today's English releases, and keep only English.
+PIB_PAGE = 'https://www.pib.gov.in/allRel.aspx?reg=3&lang=1'
+HINDI = re.compile('[\u0900-\u097f]')
+def read_page(raw, now):
+    out = []
+    for n, t in re.findall(r'<a[^>]+href=[\'"][^\'"]*PressReleaseDetail\.aspx\?PRID=(\d+)[^>]*>(.*?)</a>', raw.decode('utf-8', 'replace'), re.S | re.I):
+        t = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', '', html.unescape(t))).strip()
+        if t: out.append((t[:300], f'https://pib.gov.in/PressReleaseIframePage.aspx?PRID={n}', now))
+    return out
+def read_pib(url, now):
+    last = None
+    for wait, u, read in ((0, url, read_feed), (15, url, read_feed), (5, PIB_PAGE, read_page)):
+        time.sleep(wait)
+        try:
+            if not allowed(u): raise Refused
+            l = [x for x in read(fetch(u), now) if not HINDI.search(x[0])]
+            if l: return l
+        except Exception as e: last = e; print('PIB', u, repr(e)[:200], file=sys.stderr)
+    if last: raise last
+    return []
+
 def key(title): return re.sub(r'\W+', ' ', title.lower()).strip()[:90]
 
 def main(folder='news'):
@@ -118,7 +139,7 @@ def main(folder='news'):
         new = 0
         try:
             if not allowed(url): raise Refused
-            items = read_feed(fetch(url), now)
+            items = read_pib(url, now) if source == 'PIB' else read_feed(fetch(url), now)
             for title, link, at in items:
                 i = hashlib.sha1(link.split('?')[0].encode() if 'pib.gov' not in link and 'rbi.org' not in link else link.encode()).hexdigest()[:10]
                 if i in seen or key(title) in seen or (now - at).days >= 7: continue

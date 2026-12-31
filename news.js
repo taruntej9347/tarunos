@@ -7,7 +7,7 @@ const newsBase = () => {
   const m = location.hostname.match(/^([\w-]+)\.github\.io$/i), repo = location.pathname.split('/')[1];   // read straight from the repository, so new headlines need no site rebuild
   return m ? `https://raw.githubusercontent.com/${m[1]}/${repo && !/\.html$/.test(repo) ? repo : location.hostname}/HEAD/news/` : 'news/';
 };
-const getNews = async f => { const r = await fetch(newsBase() + f, { cache: 'no-cache' }); if (r.status === 404) return null; if (!r.ok) throw new Error('news ' + r.status); return r.json() };
+const getNews = async f => { const r = await fetch(newsBase() + f, { cache: 'no-cache' }); if (r.status === 404) return null; if (!r.ok) throw new Error('news ' + r.status); const d = await r.json(); return Array.isArray(d) ? d.filter(x => !/[\u0900-\u097f]/.test(x.t)) : d };          // headlines in Hindi are not shown
 async function loadMonth(m) {
   if (CA.months[m]?.fresh) return;
   try { const l = await getNews(m + '.json') || []; CA.months[m] = { l, fresh: true }; if (l.length) devSet(uid + ':news:' + m, l) }
