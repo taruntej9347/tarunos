@@ -1,5 +1,5 @@
 // The shell: signing in, moving between pages, and every button that is not part of the quiz.
-const GROUPS = { prelims: [['practice', 'Practice'], ['years', 'Year papers'], ['mock', 'Mock test'], ['mistakes', 'Mistakes']], stats: [['pace', 'Pace'], ['ready', 'Readiness'], ['analysis', 'Quiz'], ['day', 'Phone time'], ['week', 'Weekly report']], tools: [['calc', 'Prelims calculator'], ['stand', 'Where would I stand?'], ['cadre', 'Cadre simulation']], plan: [['myday', 'My day'], ['plan', "Today's plan"]], health: [['health', 'Sleep and steps'], ['fuel', 'Fuel today'], ['cook', 'What can I cook?'], ['fweek', 'Week and shopping'], ['ftarget', 'My target']], money: [['money', 'Overview'], ['mlist', 'Entries'], ['mplan', 'Budgets and goals'], ['myear', 'The year'], ['macc', 'Accounts']], register: [['reg', 'Overview'], ['explorer', 'Explorer'], ['stages', 'Exam stages'], ['repeats', 'Repeat rankers']] };
+const GROUPS = { syllabus: [['syllabus', 'Topics'], ['map', 'Map']], prelims: [['practice', 'Practice'], ['years', 'Year papers'], ['mock', 'Mock test'], ['mistakes', 'Mistakes']], stats: [['pace', 'Pace'], ['ready', 'Readiness'], ['analysis', 'Quiz'], ['day', 'Phone time'], ['week', 'Weekly report']], tools: [['calc', 'Prelims calculator'], ['stand', 'Where would I stand?'], ['cadre', 'Cadre simulation']], plan: [['myday', 'My day'], ['plan', "Today's plan"]], health: [['health', 'Sleep and steps'], ['fuel', 'Fuel today'], ['cook', 'What can I cook?'], ['fweek', 'Week and shopping'], ['ftarget', 'My target']], money: [['money', 'Overview'], ['mlist', 'Entries'], ['mplan', 'Budgets and goals'], ['myear', 'The year'], ['macc', 'Accounts']], register: [['reg', 'Overview'], ['explorer', 'Explorer'], ['stages', 'Exam stages'], ['repeats', 'Repeat rankers']] };
 const SECTIONS = ['login', 'home', 'years', 'practice', 'quiz', 'result', 'analysis', 'page'];
 const groupOf = v => v === 'dayplan' ? 'plan' : ['quiz', 'result'].includes(v) ? 'prelims' : Object.keys(GROUPS).find(g => GROUPS[g].some(x => x[0] === v)) || v;
 let now = 'login', paceRO;
@@ -19,16 +19,17 @@ function show(v) {
 let deep = -1;
 function goTo(v) { const h = '#' + v; if (deep < 0) { deep = 0; history.replaceState({ i: 0 }, '', h) } else if (location.hash !== h) { deep++; history.pushState({ i: deep }, '', h) } }
 function backBar() {
-  let b = $('backbar'); if (!b) { b = document.createElement('button'); b.id = 'backbar'; b.type = 'button'; b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back'; b.onclick = () => deep > 0 ? history.back() : show('home'); $('subtabs').before(b) }
+  let b = $('backbar'); if (!b) { b = document.createElement('button'); b.id = 'backbar'; b.type = 'button'; b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back'; b.onclick = () => now === 'map' && mapBack() ? 0 : deep > 0 ? history.back() : show('home'); $('subtabs').before(b) }
   b.hidden = ['home', 'login', 'quiz', 'result'].includes(now);
 }
 addEventListener('popstate', e => {
   const open_ = document.querySelector('dialog[open]'); if (open_ || now === 'quiz') { open_?.close(); deep = Math.max(0, deep); history.pushState({ i: deep }, '', '#' + (now === 'quiz' ? 'practice' : now)); return }      // a window closes first; a running quiz is never lost
+  if (now === 'map' && mapBack()) { deep = Math.max(0, deep); history.pushState({ i: deep }, '', '#map'); return }
   deep = e.state?.i ?? 0;
 });
 function drawPage() {
   paceRO?.disconnect(); $('page').innerHTML = VIEW[now]();
-  if (now === 'pace') { paceRO = new ResizeObserver(drawPace); paceRO.observe($('pace-svg')) } if (now === 'cadre') mountCadre(); if (['myday'].includes(now)) calScroll(); if (now === 'dayplan') plannerScroll(); if (now === 'log') { const h = $('heat-s'); if (h) h.scrollLeft = 9999 }
+  if (now === 'pace') { paceRO = new ResizeObserver(drawPace); paceRO.observe($('pace-svg')) } if (now === 'cadre') mountCadre(); if (now === 'map') mapMount(); if (['myday'].includes(now)) calScroll(); if (now === 'dayplan') plannerScroll(); if (now === 'log') { const h = $('heat-s'); if (h) h.scrollLeft = 9999 }
 }
 function drawGoal() { const n = streak(); $('goal').innerHTML = `<b>${pl(n, 'day')}</b>${n ? 'in a row. Study today to keep it going.' : 'Study today to start a streak.'}` }
 function drawPace() {
