@@ -1,41 +1,41 @@
 {
- "at": "2026-12-31T02:46:23+05:30",
+ "at": "2026-12-31T11:34:47+05:30",
  "sources": [
   {
    "s": "PIB",
    "u": "https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3",
-   "state": "ok",
-   "new": 16
+   "state": "no answer",
+   "new": 0
   },
   {
    "s": "RBI",
    "u": "https://www.rbi.org.in/pressreleases_rss.xml",
    "state": "ok",
-   "new": 0
+   "new": 1
   },
   {
    "s": "The Hindu",
    "u": "https://www.thehindu.com/news/national/feeder/default.rss",
    "state": "ok",
-   "new": 54
+   "new": 46
   },
   {
    "s": "The Hindu",
    "u": "https://www.thehindu.com/news/international/feeder/default.rss",
    "state": "ok",
-   "new": 8
+   "new": 22
   },
   {
    "s": "The Hindu editorial",
    "u": "https://www.thehindu.com/opinion/editorial/feeder/default.rss",
    "state": "ok",
-   "new": 2
+   "new": 0
   },
   {
    "s": "The Hindu opinion",
    "u": "https://www.thehindu.com/opinion/lead/feeder/default.rss",
    "state": "ok",
-   "new": 1
+   "new": 0
   },
   {
    "s": "The Hindu",
@@ -47,7 +47,7 @@
    "s": "The Hindu",
    "u": "https://www.thehindu.com/sci-tech/feeder/default.rss",
    "state": "ok",
-   "new": 1
+   "new": 11
   },
   {
    "s": "Indian Express",
@@ -70,14 +70,14 @@
   {
    "s": "Down To Earth",
    "u": "https://www.downtoearth.org.in/feed",
-   "state": "empty",
-   "new": 0
+   "state": "ok",
+   "new": 6
   },
   {
    "s": "Mongabay India",
    "u": "https://india.mongabay.com/feed/",
    "state": "ok",
-   "new": 0
+   "new": 1
   }
  ]
 }
