@@ -31,21 +31,40 @@ const covText = (id, n = 6) => { const c = covOf(id); if (!c?.t) return ''; cons
 
 // ---------- choosing topics while logging a class ----------
 function pickerFor(ed, mod) {
-  const c = ed && covOf(ed[9]); PK.sel = structuredClone(c?.t || {}); PK.q = ''; PK.all = false; PK.mod = mod; PK.other = c ? c.other || '' : ed ? ed[4] : ''; PK.suggest = !c && ed ? SYL_OLD[ed[4]] || [] : [];
+  const c = ed && covOf(ed[9]); PK.sel = structuredClone(c?.t || {}); PK.q = ''; PK.all = false; PK.mod = mod; PK.other = c ? c.other || '' : ed ? ed[4] : ''; PK.sec = null; PK.lines = false; PK.paper = kv('course', []).find(m => m.code === mod)?.paper || 'GS 1'; if (!M_COL[PK.paper]) PK.paper = 'GS 1'; PK.suggest = !c && ed ? SYL_OLD[ed[4]] || (MAP_CLASS[ed[4]] || []).map(r => byRef(r).k) : [];
   if (PK.suggest.length) PK.other = '';
   const n = !ed && nextTopic(mod); PK.open = new Set(PK.suggest.length ? PK.suggest : c ? Object.keys(PK.sel).slice(0, 1) : n ? [n.k] : []); PK.old = PK.suggest.length ? ed[4] : ''; PK.next = n?.k || '';
 }
+// The topics of this module: its own subjects, and the ones your class list teaches with it.
+const pkLines = () => (kv('course', []).find(m => m.code === PK.mod)?.topics || []).filter(x => MAP_CLASS[x.t]);
+const pkNear = () => [...new Set(pkLines().flatMap(x => MAP_CLASS[x.t]).map(byRef))].filter(T => T && T.mod !== PK.mod);
+// Searches everything: names, sub-topics and the wording of your class list. The module you chose comes first.
+function pkFind(q) {
+  const w = q.split(/\s+/), line = new Set(Object.keys(MAP_CLASS).filter(k => w.every(x => k.toLowerCase().includes(x))).flatMap(k => MAP_CLASS[k]).map(byRef)), near = new Set(pkNear()), all = topicsOf(T => hit(T, q) || line.has(T)), rank = T => (T.mod === PK.mod ? 0 : near.has(T) ? 1 : 2) * 10 + (w.every(x => T.n.toLowerCase().includes(x)) ? 0 : w.every(x => (T.n + ' ' + T.subs.join(' ')).toLowerCase().includes(x)) ? 1 : 2);
+  const l = all.map((T, i) => [T, rank(T), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]); return l.length ? { l, close: false } : { l: [...new Set(ownLike(q, 8).map(x => x.T))], close: true };
+}
 function pickerHtml() {
-  const cov = coverage(), q = PK.q.toLowerCase().trim(), mods = kv('course', []), l = topicsOf(T => (PK.all || T.mod === PK.mod) && hit(T, q)), many = PK.all && !q, sel = Object.keys(PK.sel); let sec = '';
-  const row = T => {
-    const on = PK.sel[T.k] || [], open = PK.open.has(T.k), c = cov(T.k), before = T.subs.filter(s => c.done.has(s)).length, head = T.sec !== sec ? `<h3>${esc(sec = T.sec)}</h3>` : '';
-    return head + `<div class="pt ${on.length ? 'on' : ''}"><button type="button" class="pth" id="po-${esc(T.k)}" data-pkopen="${esc(T.k)}" aria-expanded="${open}"><span><b>${esc(T.n)}</b>${PK.next === T.k ? '<em>Next up</em>' : ''}</span><span class="small">${on.length ? `${on.length} of ${T.subs.length} chosen` : before ? `${before} of ${T.subs.length} done` : pl(T.subs.length, 'sub-topic')}</span></button>${open ? `<div class="chips"><button type="button" class="chip all" id="pa-${esc(T.k)}" data-pkall="${esc(T.k)}" aria-pressed="${on.length === T.subs.length}">${on.length === T.subs.length ? 'Clear all' : 'Whole topic'}</button>${T.subs.map((s, i) => `<button type="button" class="chip ${c.done.has(s) ? 'was' : ''}" id="ps-${esc(T.k)}-${i}" data-pk="${esc(T.k)}" data-s="${i}" aria-pressed="${on.includes(s)}">${esc(s)}</button>`).join('')}<button type="button" class="chip add" data-ownadd="${esc(T.k)}">+ Add a sub-topic</button></div>` : ''}</div>`;
+  const cov = coverage(), q = PK.q.toLowerCase().trim(), sel = Object.keys(PK.sel), own = T => T.mod === PK.mod; let sec = '';
+  const row = (T, where) => {
+    const on = PK.sel[T.k] || [], open = PK.open.has(T.k), c = cov(T.k), before = T.subs.filter(s => c.done.has(s)).length, head = where !== 0 && T.sec !== sec ? `<h3>${where ? esc(pName(T.p)) + ', ' : ''}${esc(shortSec(sec = T.sec))}</h3>` : '', inside = q && !q.split(/\s+/).every(w => T.n.toLowerCase().includes(w)) ? T.subs.filter(s => q.split(/\s+/).some(w => w.length > 2 && s.toLowerCase().includes(w))).slice(0, 3) : [];
+    return head + `<div class="pt ${on.length ? 'on' : ''}"><button type="button" class="pth" id="po-${esc(T.k)}" data-pkopen="${esc(T.k)}" aria-expanded="${open}"><span><b>${esc(T.n)}</b>${PK.next === T.k ? '<em>Next up</em>' : ''}${T.own ? '<em class="own-t">Added by you</em>' : ''}${inside.length && !open ? `<small class="pk-in">Has: ${inside.map(esc).join(', ')}</small>` : ''}</span><span class="small">${on.length ? `${on.length} of ${T.subs.length} chosen` : before ? `${before} of ${T.subs.length} done` : pl(T.subs.length, 'sub-topic')}</span></button>${open ? `<div class="chips"><button type="button" class="chip all" id="pa-${esc(T.k)}" data-pkall="${esc(T.k)}" aria-pressed="${on.length === T.subs.length}">${on.length === T.subs.length ? 'Clear all' : 'Whole topic'}</button>${T.subs.map((s, i) => `<button type="button" class="chip ${c.done.has(s) ? 'was' : ''}" id="ps-${esc(T.k)}-${i}" data-pk="${esc(T.k)}" data-s="${i}" aria-pressed="${on.includes(s)}">${esc(s)}</button>`).join('')}<button type="button" class="chip add" data-ownadd="${esc(T.k)}">+ Add a sub-topic</button></div>` : ''}</div>`;
   };
+  let body;
+  if (q) {
+    const { l, close } = pkFind(q), A = l.filter(own), B = l.filter(T => !own(T)), put = (h, x) => x.length ? `<p class="pk-h">${h}</p>${x.map(T => row(T, 1)).join('')}` : '';
+    body = (close ? put(l.length ? 'No exact match. These are close' : '', l) : put('In this module', A.slice(0, 40)) + (sec = '', put(A.length ? 'Elsewhere in the syllabus' : 'In the syllabus, outside this module', B.slice(0, 40)))) + (l.length > 80 ? '<p class="soft small">Type more of the name to narrow it down.</p>' : '') + (l.length ? '' : '<p class="soft">Nothing in the syllabus has these words.</p>') + `<button type="button" class="btn pk-add" data-ownadd="" data-n="${esc(PK.q.trim())}">Add "${esc(PK.q.trim())}" to the syllabus</button>`;
+  } else if (PK.all) {
+    PK.paper ||= 'GS 1'; body = `<div class="chips pk-p" role="group" aria-label="Paper">${M_PAPERS.map(p => `<button type="button" class="chip" id="pp-${M_COL[p]}" data-pkpaper="${esc(p)}" aria-pressed="${PK.paper === p}">${esc(pName(p))}</button>`).join('')}</div>` + secsOf(PK.paper).map(i => { const o = PK.sec === i, n = T_AT[i].filter(T => PK.sel[T.k]).length; return `<div class="pk-s ${o ? 'open' : ''}"><button type="button" class="pth" id="pc-${i}" data-pksec="${i}" aria-expanded="${o}"><span><b>${esc(shortSec(SYL[i].s))}</b></span><span class="small">${n ? `${n} chosen` : pl(T_AT[i].length, 'topic')}</span></button>${o ? road(i).map(T => row(T, 0)).join('') : ''}</div>` }).join('');
+  } else {
+    const L = pkLines(), mine = topicsOf(own), near = pkNear();
+    body = (L.length ? `<details class="pk-l" ${PK.lines ? 'open' : ''}><summary>Find it by your class list</summary><div class="chips">${L.map(x => `<button type="button" class="chip" data-pkline="${esc(x.t)}">${esc(x.t)}</button>`).join('')}</div></details>` : '') + (mine.length ? mine.map(T => row(T)).join('') : '<p class="soft small">This module has no topics of its own. Use "Whole syllabus" or the mind map.</p>') + (near.length ? `<p class="pk-h">Often taught with this module</p>${(sec = '', near).map(T => row(T, 1)).join('')}` : '');
+  }
   return `<div class="row pkh"><b>What did this class cover?</b><div class="seg small-seg" role="group" aria-label="Topics to show"><button type="button" id="pk-m" data-pkscope="0" aria-pressed="${!PK.all}">This module</button><button type="button" id="pk-a" data-pkscope="1" aria-pressed="${PK.all}">Whole syllabus</button></div></div>
     ${PK.old ? `<p class="small soft">You logged this as "${esc(PK.old)}". The matching topics are open below.</p>` : ''}
-    <input id="pk-q" value="${esc(PK.q)}" placeholder="Search topics and sub-topics" aria-label="Search topics and sub-topics" autocomplete="off">
+    <button type="button" class="pk-map" data-pkmap><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2.500"/><circle cx="19" cy="5" r="2.500"/><circle cx="19" cy="12" r="2.500"/><circle cx="19" cy="19" r="2.500"/><path d="M7.500 12h9M7.300 11c4-1 4-5.500 9.200-6M7.300 13c4 1 4 5.500 9.200 6"/></svg><span><b>Choose from the mind map</b><small>See where the topic sits and how it flows</small></span></button>
+    <input id="pk-q" value="${esc(PK.q)}" placeholder="Search all topics and sub-topics" aria-label="Search all topics and sub-topics" autocomplete="off">
     ${sel.length ? `<div class="chips chosen" aria-label="Chosen topics">${sel.map(k => `<button type="button" class="chip" data-pkdel="${esc(k)}" aria-label="Remove ${esc(TOPIC.get(k)?.n || k)}" aria-pressed="true">${esc(TOPIC.get(k)?.n || k)}<i>${PK.sel[k].length}</i> ×</button>`).join('')}</div>` : ''}
-    <div class="ptl" id="pk-l" tabindex="0" role="region" aria-label="Topics">${many ? '<p class="soft small">Type a word above to search every paper.</p>' : l.length ? l.slice(0, 60).map(row).join('') + (l.length > 60 ? `<p class="soft small">${l.length - 60} more. Type more of the name to narrow it down.</p>` : '') : `<p class="soft small">${q ? 'Nothing matches.' + (PK.all ? '' : ' Try "Whole syllabus".') : 'No topics for this module. Search the whole syllabus.'}</p>${q ? `<button type="button" class="btn" data-ownadd="" data-n="${esc(PK.q.trim())}">Add "${esc(PK.q.trim())}" to the syllabus</button>` : ''}`}</div><div class="own-row"><span class="small">Not in the list?</span><button type="button" class="btn" data-ownadd="" data-topic="1" data-n="${esc(PK.q.trim())}">+ Add a topic</button><button type="button" class="linkb" data-ownlist>Added by you</button></div>`;
+    <div class="ptl" id="pk-l" tabindex="0" role="region" aria-label="Topics">${body}</div><div class="own-row"><span class="small">Not in the list?</span><button type="button" class="btn" data-ownadd="" data-topic="1" data-n="${esc(PK.q.trim())}">+ Add a topic</button><button type="button" class="linkb" data-ownlist>Added by you</button></div>`;
 }
 function redrawPicker() { const b = $('picker'); if (!b) return; const y = $('pk-l')?.scrollTop, a = document.activeElement?.id, p = document.activeElement?.selectionStart; b.innerHTML = pickerHtml(); if ($('pk-l')) $('pk-l').scrollTop = y || 0; const f = a && $(a); if (f) { f.focus({ preventScroll: true }); if (a === 'pk-q') f.setSelectionRange(p, p) } }
 // Called when the form is saved. Gives the text shown in the log and remembers the sub-topics.
@@ -96,6 +115,10 @@ function tickSub(k, list, on) { const T = TOPIC.get(k), h = { ...kv('syl-' + T.s
 
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset, flip = (s, k) => s.has(k) ? s.delete(k) : s.add(k);
+  if (d.pkpaper) { PK.paper = d.pkpaper; PK.sec = null; return redrawPicker() }
+  if (d.pksec) { PK.sec = PK.sec === +d.pksec ? null : +d.pksec; return redrawPicker() }
+  if (d.pkline) { const l = MAP_CLASS[d.pkline].map(byRef); PK.open = new Set(l.map(T => T.k)); PK.lines = false; redrawPicker(); return pkShow(l[0].k) }
+  if ('pkmap' in d) return openPick();
   if (d.pkopen) { flip(PK.open, d.pkopen); return redrawPicker() }
   if (d.pkscope) { PK.all = d.pkscope === '1'; return redrawPicker() }
   if (d.pk) { const s = TOPIC.get(d.pk).subs[d.s], l = PK.sel[d.pk] || []; PK.sel[d.pk] = l.includes(s) ? l.filter(x => x !== s) : TOPIC.get(d.pk).subs.filter(x => x === s || l.includes(x)); if (!PK.sel[d.pk].length) delete PK.sel[d.pk]; return redrawPicker() }

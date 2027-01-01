@@ -23,7 +23,7 @@ function backBar() {
   b.hidden = ['home', 'login', 'quiz', 'result'].includes(now);
 }
 addEventListener('popstate', e => {
-  const open_ = document.querySelector('dialog[open]'); if (open_ || now === 'quiz') { open_?.close(); deep = Math.max(0, deep); history.pushState({ i: deep }, '', '#' + (now === 'quiz' ? 'practice' : now)); return }      // a window closes first; a running quiz is never lost
+  const open_ = $('sheet')?.open ? $('sheet') : document.querySelector('dialog[open]'); if (open_ || now === 'quiz') { open_?.close(); deep = Math.max(0, deep); history.pushState({ i: deep }, '', '#' + (now === 'quiz' ? 'practice' : now)); return }      // a window closes first; a running quiz is never lost
   if (now === 'map' && mapBack()) { deep = Math.max(0, deep); history.pushState({ i: deep }, '', '#map'); return }
   deep = e.state?.i ?? 0;
 });

@@ -27,7 +27,7 @@ function ownLike(q, n = 4) {
   for (const T of TOPIC.values()) { const a = rate(T.n); if (a >= 1.9) out.push({ T, r: a + .1 }); for (const s of T.subs) { const b = rate(s); if (b >= 1.9) out.push({ T, s, r: b }) } }
   return out.sort((a, b) => b.r - a.r).slice(0, n);
 }
-const ownPick = (k, subs) => { const T = TOPIC.get(k); if (!T) return; const on = new Set([...(PK.sel[k] || []), ...subs]); if (on.size) PK.sel[k] = T.subs.filter(s => on.has(s)); PK.open.add(k); if (T.mod !== PK.mod) PK.all = true; PK.q = '' };
+const ownPick = (k, subs) => { const T = TOPIC.get(k); if (!T) return; const on = new Set([...(PK.sel[k] || []), ...subs]); if (on.size) PK.sel[k] = T.subs.filter(s => on.has(s)); PK.open.add(k); if (T.mod !== PK.mod && !pkNear().includes(T)) { PK.all = true; PK.paper = T.p; PK.sec = T.si } PK.q = '' };
 const ownFresh = () => Promise.race([freshen(['syl-own']).catch(() => 0), new Promise(r => setTimeout(r, 2000))]);
 const ownSecs = v => M_PAPERS.map(p => `<optgroup label="${esc(pName(p))}">${SYL.map((s, i) => [s, i]).filter(x => x[0].p === p).map(([s, i]) => `<option value="${i}" ${i === +v ? 'selected' : ''}>${esc(shortSec(s.s))}</option>`).join('')}</optgroup>`).join('');
 const ownUnder = (si, k) => `<option value="" ${k ? '' : 'selected'}>A new topic of its own</option><optgroup label="As a sub-topic of">${road(+si).map(T => `<option value="${esc(T.k)}" ${T.k === k ? 'selected' : ''}>${esc(T.n)}</option>`).join('')}</optgroup>`;
@@ -47,7 +47,7 @@ function ownSheet(o = {}) {
   f.n.oninput = like; like(); f.si.onchange = () => { f.under.innerHTML = ownUnder(f.si.value, ''); f.after.innerHTML = ownAfter(f.si.value, ''); $('own-new').hidden = false }; f.under.onchange = () => { $('own-new').hidden = !!f.under.value }; if (!o.n) f.n.focus();
 }
 async function ownAdd(add, k, subs, inLog) {
-  await ownFresh(); const v = ownAll(); await setKv('syl-own', { t: [...v.t, ...(add.t || [])], s: [...v.s, ...(add.s || [])] }); ownSync(); if (inLog && now === 'log') { ownPick(k, subs); redrawPicker(); fuSaid('Added and selected for this class'); document.querySelector('.chosen')?.scrollIntoView({ block: 'nearest' }) } else { fuSaid('Added to the syllabus'); ownRedraw() }
+  await ownFresh(); const v = ownAll(); await setKv('syl-own', { t: [...v.t, ...(add.t || [])], s: [...v.s, ...(add.s || [])] }); ownSync(); if (inLog && now === 'log') { ownPick(k, subs); redrawPicker(); fuSaid('Added and selected for this class'); if (MP.pm) pmGo(chainTo(TOPIC.get(k))); else pkShow(k) } else { fuSaid('Added to the syllabus'); ownRedraw() }
 }
 const ownRedraw = () => { if (now === 'syllabus') redrawSyl(); else if (now === 'map') redrawMap(true); else if (now === 'log') redrawPicker() };
 function ownList() {
@@ -78,5 +78,5 @@ document.addEventListener('click', e => {
   if ('ownadd' in d) { e.preventDefault(); return ownSheet({ n: d.n || '', k: d.ownadd, topic: d.topic }) }
   if ('ownlist' in d) return ownList();
   if (d.owned) return ownEdit(...d.owned.split('|'));
-  if (d.ownuse) { const T = TOPIC.get(d.ownuse); $('sheet').close(); if (now === 'log') { ownPick(T.k, d.s ? [d.s] : []); redrawPicker() } else topicSheet(T.k) }
+  if (d.ownuse) { const T = TOPIC.get(d.ownuse); $('sheet').close(); if (now === 'log') { ownPick(T.k, d.s ? [d.s] : []); redrawPicker(); if (MP.pm) pmGo(chainTo(T)); else pkShow(T.k) } else topicSheet(T.k) }
 });
