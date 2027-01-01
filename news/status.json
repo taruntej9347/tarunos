@@ -1,11 +1,11 @@
 {
- "at": "2027-01-01T12:09:32+05:30",
+ "at": "2027-01-01T21:16:32+05:30",
  "sources": [
   {
    "s": "PIB",
    "u": "https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3&reg=3",
    "state": "ok",
-   "new": 4
+   "new": 19
   },
   {
    "s": "RBI",
@@ -17,67 +17,67 @@
    "s": "The Hindu",
    "u": "https://www.thehindu.com/news/national/feeder/default.rss",
    "state": "ok",
-   "new": 46
+   "new": 55
   },
   {
    "s": "The Hindu",
    "u": "https://www.thehindu.com/news/international/feeder/default.rss",
    "state": "ok",
-   "new": 23
+   "new": 9
   },
   {
    "s": "The Hindu editorial",
    "u": "https://www.thehindu.com/opinion/editorial/feeder/default.rss",
    "state": "ok",
-   "new": 2
+   "new": 0
   },
   {
    "s": "The Hindu opinion",
    "u": "https://www.thehindu.com/opinion/lead/feeder/default.rss",
    "state": "ok",
-   "new": 1
+   "new": 0
   },
   {
    "s": "The Hindu",
    "u": "https://www.thehindu.com/business/feeder/default.rss",
    "state": "ok",
-   "new": 11
+   "new": 9
   },
   {
    "s": "The Hindu",
    "u": "https://www.thehindu.com/sci-tech/feeder/default.rss",
    "state": "ok",
-   "new": 9
+   "new": 12
   },
   {
    "s": "Indian Express",
    "u": "https://indianexpress.com/section/india/feed/",
-   "state": "ok",
-   "new": 151
+   "state": "no answer",
+   "new": 0
   },
   {
    "s": "Indian Express explained",
    "u": "https://indianexpress.com/section/explained/feed/",
-   "state": "ok",
-   "new": 42
+   "state": "no answer",
+   "new": 0
   },
   {
    "s": "Indian Express editorial",
    "u": "https://indianexpress.com/section/opinion/editorials/feed/",
-   "state": "ok",
-   "new": 12
+   "state": "no answer",
+   "new": 0
   },
   {
    "s": "Down To Earth",
    "u": "https://www.downtoearth.org.in/feed",
-   "state": "ok",
-   "new": 4
+   "state": "empty",
+   "new": 0
   },
   {
    "s": "Mongabay India",
    "u": "https://india.mongabay.com/feed/",
    "state": "ok",
-   "new": 1
+   "new": 0
   }
  ]
 }
