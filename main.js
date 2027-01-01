@@ -1,5 +1,5 @@
 // The shell: signing in, moving between pages, and every button that is not part of the quiz.
-const GROUPS = { syllabus: [['syllabus', 'Topics'], ['map', 'Map']], prelims: [['practice', 'Practice'], ['years', 'Year papers'], ['mock', 'Mock test'], ['mistakes', 'Mistakes']], stats: [['pace', 'Pace'], ['ready', 'Readiness'], ['analysis', 'Quiz'], ['day', 'Phone time'], ['week', 'Weekly report']], tools: [['calc', 'Prelims calculator'], ['stand', 'Where would I stand?'], ['cadre', 'Cadre simulation']], plan: [['myday', 'My day'], ['plan', "Today's plan"]], health: [['health', 'Sleep and steps'], ['fuel', 'Fuel today'], ['cook', 'What can I cook?'], ['fweek', 'Week and shopping'], ['ftarget', 'My target']], money: [['money', 'Overview'], ['mlist', 'Entries'], ['mplan', 'Budgets and goals'], ['myear', 'The year'], ['macc', 'Accounts']], register: [['reg', 'Overview'], ['explorer', 'Explorer'], ['stages', 'Exam stages'], ['repeats', 'Repeat rankers']] };
+const GROUPS = { syllabus: [['syllabus', 'Topics'], ['map', 'Map']], prelims: [['practice', 'Practice'], ['years', 'Year papers'], ['mock', 'Mock test'], ['mistakes', 'Mistakes']], stats: [['kpi', 'Progress'], ['pace', 'Pace'], ['ready', 'Readiness'], ['analysis', 'Quiz'], ['day', 'Phone time'], ['week', 'Weekly report']], tools: [['calc', 'Prelims calculator'], ['stand', 'Where would I stand?'], ['cadre', 'Cadre simulation']], plan: [['myday', 'My day'], ['plan', "Today's plan"]], health: [['health', 'Sleep and steps'], ['fuel', 'Fuel today'], ['cook', 'What can I cook?'], ['fweek', 'Week and shopping'], ['ftarget', 'My target']], money: [['money', 'Overview'], ['mlist', 'Entries'], ['mplan', 'Budgets and goals'], ['myear', 'The year'], ['macc', 'Accounts']], register: [['reg', 'Overview'], ['explorer', 'Explorer'], ['stages', 'Exam stages'], ['repeats', 'Repeat rankers']] };
 const SECTIONS = ['login', 'home', 'years', 'practice', 'quiz', 'result', 'analysis', 'page'];
 const groupOf = v => v === 'dayplan' ? 'plan' : ['quiz', 'result'].includes(v) ? 'prelims' : Object.keys(GROUPS).find(g => GROUPS[g].some(x => x[0] === v)) || v;
 let now = 'login', paceRO;
@@ -29,7 +29,7 @@ addEventListener('popstate', e => {
 });
 function drawPage() {
   paceRO?.disconnect(); $('page').innerHTML = VIEW[now]();
-  if (now === 'pace') { paceRO = new ResizeObserver(drawPace); paceRO.observe($('pace-svg')) } if (now === 'cadre') mountCadre(); if (now === 'map') mapMount(); if (['myday'].includes(now)) calScroll(); if (now === 'dayplan') plannerScroll(); if (now === 'log') { const h = $('heat-s'); if (h) h.scrollLeft = 9999 }
+  if (now === 'pace') { paceRO = new ResizeObserver(drawPace); paceRO.observe($('pace-svg')) } if (now === 'cadre') mountCadre(); if (now === 'map') mapMount(); if (['myday'].includes(now)) calScroll(); if (now === 'dayplan') plannerScroll();
 }
 function drawGoal() { const n = streak(); $('goal').innerHTML = `<b>${pl(n, 'day')}</b>${n ? 'in a row. Study today to keep it going.' : 'Study today to start a streak.'}` }
 function drawPace() {

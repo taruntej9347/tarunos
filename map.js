@@ -48,7 +48,7 @@ function hereCard(H, cov) {
     <div class="row"><button class="btn go" data-msec="${T.si}">Open this road</button><button class="btn" data-mmind="${esc(T.k)}">See it on the mind map</button></div>${note}</section>`;
 }
 // A short line for the Study log.
-function mapStrip() { const H = whereIAm(); if (H.none) return ''; const n = H.next[0]; return `<div class="mstrip" style="${mCol(H.T.p)}">${PIN}<span><b>You came till ${esc(H.T.n)}</b><span class="small soft">${n ? `Next: ${esc(n.sub)}${n.T === H.T ? '' : ` in ${esc(n.T.n)}`}` : 'This paper is finished'}</span></span><button class="btn" data-mopen>Map</button></div>` }
+function mapStrip() { ownSync(); const H = whereIAm(); if (H.none) return ''; const n = H.next[0]; return `<div class="mstrip" style="${mCol(H.T.p)}">${PIN}<span><b>You came till ${esc(H.T.n)}</b><span class="small soft">${n ? `Next: ${esc(n.sub)}${n.T === H.T ? '' : ` in ${esc(n.T.n)}`}` : 'This paper is finished'}</span></span><button class="btn" data-mopen>Map</button></div>` }
 
 // ---------- the wheel ----------
 const polar = (r, a) => [180 + r * Math.sin(a), 180 - r * Math.cos(a)].map(x => x.toFixed(1)).join(' ');
@@ -90,11 +90,11 @@ function drawRoad() {
 
 // ---------- one topic, opened ----------
 function topicSheet(k, keep) {
-  const T = TOPIC.get(k); if (!T) return; const cov = coverage(), c = cov(k), ref = T_REF.get(k), H = whereIAm(cov), R = road(T.si), i = R.indexOf(T), n = T.subs.filter(s => c.done.has(s)).length, y = keep && $('sheet')?.scrollTop, foc = keep && document.activeElement?.id;
+  ownSync(); const T = TOPIC.get(k); if (!T) return; const cov = coverage(), c = cov(k), ref = T_REF.get(k), H = whereIAm(cov), R = road(T.si), i = R.indexOf(T), n = T.subs.filter(s => c.done.has(s)).length, y = keep && $('sheet')?.scrollTop, foc = keep && document.activeElement?.id;
   const cls = state.classes.filter(r => c.cls.includes(r.class_no)).sort((a, b) => a.class_no - b.class_no), py = pyqs(T), ac = Object.fromEntries(group(q => q.subject + '/' + q.topic).map(x => [x.k, x.acc])), fl = MAP_FLOW.map((f, i) => [f, i]).filter(([f]) => f[2].some(s => s[0] === ref));
   const ov = (MAP_OV[ref] || []).map(byRef), back = Object.keys(MAP_OV).filter(r => MAP_OV[r].includes(ref)).map(byRef), news = mentions(T), go = (t, w) => t ? `<button type="button" class="btn" data-mt="${esc(t.k)}">${w}</button>` : '';
   const d = sheet(`<div class="mtop" style="${mCol(T.p)}"><p class="small mcr">${crumb(T)}</p><h2>${esc(T.n)}</h2><p>${esc(T_LINE.get(k))}</p><div class="row">${stageTag(T.st)}${H.T === T ? '<span class="mtag">You are here</span>' : ''}${heatTag(T)}</div>
-    <h3>Sub-topics: ${n} of ${T.subs.length} done</h3><p class="small soft">Classes you log tick these. You can also tap to tick.</p><div class="chips">${T.subs.map((s, i) => `<button type="button" class="chip" id="mk-${i}" data-mtick="${i}" data-mk="${esc(k)}" aria-pressed="${c.done.has(s)}">${esc(s)}</button>`).join('')}</div>
+    <h3>Sub-topics: ${n} of ${T.subs.length} done</h3><p class="small soft">Classes you log tick these. You can also tap to tick.</p><div class="chips">${T.subs.map((s, i) => `<button type="button" class="chip" id="mk-${i}" data-mtick="${i}" data-mk="${esc(k)}" aria-pressed="${c.done.has(s)}">${esc(s)}</button>`).join('')}<button type="button" class="chip add" data-ownadd="${esc(k)}">+ Add a sub-topic</button></div>
     ${cls.length ? `<h3>Your classes</h3><p>${cls.map(r => `Class ${r.class_no} (${shortDay(r.day)})`).join(', ')}</p>` : ''}
     ${py.length ? `<h3>Past Prelims questions</h3>${py.map(x => `<div class="mpy"><span><b>${esc(topicName(x.k))}</b><span class="small soft">${pl(x.n, 'question')} in your bank${x.w > 1 ? `, shared with ${pl(x.w - 1, 'other topic')}` : ''}${ac[x.k] == null ? '' : `. Your accuracy: ${ac[x.k]}%`}</span></span><button type="button" class="btn" data-mpy="${esc(x.k)}">Practise</button></div>`).join('')}` : ''}
     ${fl.length ? `<h3>Where it connects</h3>${fl.map(([f, i]) => { const at = f[2].findIndex(s => s[0] === ref), a = f[2][at - 1], b = f[2][at + 1]; return `<button type="button" class="mconn" data-mflow="${i}"><b>${esc(f[0])}</b><span class="small soft">${a ? `Comes from ${esc(byRef(a[0]).n)}. ` : ''}${b ? `Leads to ${esc(byRef(b[0]).n)}.` : ''}</span></button>` }).join('')}` : ''}
