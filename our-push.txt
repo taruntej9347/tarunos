@@ -1,0 +1,50 @@
+// Our Day: sends a notification to the other person's phone.
+// It holds no secret of its own. The sending keys are made once, by itself, and kept in your database where no browser can read them.
+const env = (k: string) => Deno.env.get(k) || '';
+const BASE = env('SUPABASE_URL');
+const KEY = (() => { try { const o = JSON.parse(env('SUPABASE_SECRET_KEYS')); return o.default || Object.values(o)[0] } catch { return '' } })() || env('SUPABASE_SERVICE_ROLE_KEY');
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, OPTIONS' };
+const answer = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, 'content-type': 'application/json' } });
+const utf = new TextEncoder();
+const b64 = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b as ArrayBuffer))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const raw = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const join = (...l: Uint8Array[]) => { const o = new Uint8Array(l.reduce((a, x) => a + x.length, 0)); let i = 0; for (const x of l) { o.set(x, i); i += x.length } return o };
+
+async function db(name: string, body: unknown) {
+  const h: Record<string, string> = { apikey: KEY, 'content-type': 'application/json' }; if (KEY.startsWith('ey')) h.authorization = 'Bearer ' + KEY;
+  const r = await fetch(`${BASE}/rest/v1/rpc/${name}`, { method: 'POST', headers: h, body: JSON.stringify(body) });
+  const t = await r.text(); if (!r.ok) throw new Error(name + ': ' + t.slice(0, 200)); return t ? JSON.parse(t) : null;
+}
+// The two sending keys: read them, or make them the first time.
+async function keys() {
+  const had = await db('our_push_keys', {}); if (had) return had;
+  const p = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']) as CryptoKeyPair;
+  return db('our_push_keys', { p_pub: b64(await crypto.subtle.exportKey('raw', p.publicKey)), p_priv: JSON.stringify(await crypto.subtle.exportKey('jwk', p.privateKey)) });
+}
+const hkdf = async (salt: Uint8Array, from: Uint8Array, info: Uint8Array, n: number) => new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, await crypto.subtle.importKey('raw', from, 'HKDF', false, ['deriveBits']), n * 8));
+// The text is locked so that only the other phone can open it (RFC 8291). Apple and Google carry it without being able to read it.
+async function lock(text: string, sub: { p256dh: string; auth: string }) {
+  const theirs = raw(sub.p256dh), mine = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) as CryptoKeyPair, pub = new Uint8Array(await crypto.subtle.exportKey('raw', mine.publicKey));
+  const both = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: await crypto.subtle.importKey('raw', theirs, { name: 'ECDH', namedCurve: 'P-256' }, false, []) }, mine.privateKey, 256));
+  const ikm = await hkdf(raw(sub.auth), both, join(utf.encode('WebPush: info\0'), theirs, pub), 32), salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey('raw', await hkdf(salt, ikm, utf.encode('Content-Encoding: aes128gcm\0'), 16), 'AES-GCM', false, ['encrypt']), iv = await hkdf(salt, ikm, utf.encode('Content-Encoding: nonce\0'), 12);
+  const body = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, join(utf.encode(text), new Uint8Array([2]))));
+  return join(salt, new Uint8Array([0, 0, 16, 0, 65]), pub, body);
+}
+async function send(sub: { endpoint: string; p256dh: string; auth: string }, text: string, k: { pub: string; priv: string }) {
+  const part = (o: unknown) => b64(utf.encode(JSON.stringify(o))), claim = part({ typ: 'JWT', alg: 'ES256' }) + '.' + part({ aud: new URL(sub.endpoint).origin, exp: Math.floor(Date.now() / 1000) + 43200, sub: 'https://taruntej9347.github.io' });
+  const sign = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, await crypto.subtle.importKey('jwk', JSON.parse(k.priv), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']), utf.encode(claim));
+  const r = await fetch(sub.endpoint, { method: 'POST', headers: { authorization: `vapid t=${claim}.${b64(sign)}, k=${k.pub}`, 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: '3600', urgency: 'high' }, body: await lock(text, sub) });
+  await r.body?.cancel(); if (r.status === 404 || r.status === 410) await db('our_push_gone', { p_endpoint: sub.endpoint }); return r.status;
+}
+Deno.serve(async req => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  try {
+    const who = await fetch(`${BASE}/auth/v1/user`, { headers: { apikey: req.headers.get('apikey') || KEY, authorization: req.headers.get('authorization') || '' } });
+    const me = who.ok ? (await who.json()).id : ''; if (!me) return answer({ error: 'Please sign in' }, 401);
+    const k = await keys(), job = await db('our_push_take', { p_user: me }), out: number[] = [];
+    const acts = (job.items || []).filter((i: { kind: string }) => i.kind === 'act').slice(-1), msgs = (job.items || []).filter((i: { kind: string }) => i.kind === 'msg');
+    for (const i of [...acts, ...msgs]) for (const s of job.subs || []) out.push(await send(s, JSON.stringify({ name: job.name, say: i.say, kind: i.kind, id: i.id }), k).catch(() => 0));
+    return answer({ pub: k.pub, sent: out });
+  } catch (e) { return answer({ error: String((e as Error).message || e) }, 500) }
+});

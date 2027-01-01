@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Our Day</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Our Day"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1d0f14"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<link rel="apple-touch-icon" href="our-icon.png"><link rel="icon" href="our-icon.png"><link rel="manifest" href="our.json">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap">
+<link rel="stylesheet" href="our.css"><link rel="stylesheet" href="our-her.css">
+</head>
+<body>
+<main>
+  <section id="login" hidden><img src="our-icon.png" alt="" width="84" height="84"><h1>Our Day</h1><div id="add" hidden><p><b>First put this page on your Home Screen.</b> Notifications work only from there.</p><ol><li>Tap the Share button in Safari.</li><li>Choose <b>Add to Home Screen</b>.</li><li>Open <b>Our Day</b> from your Home Screen and type your passcode there.</li></ol></div><form id="login-form"><input id="user" autocomplete="username" readonly hidden><label for="pass">Passcode</label><input id="pass" type="password" autocomplete="current-password" required><button class="btn go">Open</button><p class="err" id="bad" role="alert"></p></form></section>
+  <div id="view"></div>
+</main>
+<nav id="tabs" hidden aria-label="Screens"><button data-tab="mine">My day</button><button data-tab="his" id="t-his">Tarun</button><button data-tab="talk">Messages</button></nav>
+<script src="supabase.js"></script><script src="config.js"></script><script src="act.js"></script><script src="our.js"></script><script src="our-her.js"></script>
+</body>
+</html>

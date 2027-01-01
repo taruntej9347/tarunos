@@ -1,0 +1,166 @@
+-- Tarun OS: Our Day. Two people share what they are doing and send each other short messages.
+-- Safe to run again: nothing is deleted. Only the two logins named at the bottom can see anything here.
+create table if not exists public.our_link (
+  user_id uuid primary key references auth.users on delete cascade,
+  partner uuid not null references auth.users on delete cascade
+);
+create table if not exists public.our_status (
+  user_id uuid primary key references auth.users on delete cascade,
+  key text not null default '',                -- which activity this is, so that two devices never tell it twice
+  since timestamptz,
+  now jsonb not null default '{}',             -- what is happening now
+  day jsonb not null default '{}',             -- the day so far
+  call text not null default '',               -- what this person calls the other one
+  me text not null default '',                 -- the name the other one sees first
+  paused boolean not null default false,
+  at timestamptz not null default now()
+);
+create table if not exists public.our_feed (
+  id bigint generated always as identity primary key,
+  from_user uuid not null references auth.users on delete cascade,
+  to_user uuid not null references auth.users on delete cascade,
+  kind text not null check (kind in ('act','msg')),
+  say text not null check (length(say) between 1 and 300),
+  icon text not null default '',
+  token text not null,
+  pushed boolean not null default false,
+  at timestamptz not null default now(),
+  unique (from_user, token)
+);
+create index if not exists our_feed_to on public.our_feed (to_user, id);
+create table if not exists public.our_push (
+  endpoint text primary key check (endpoint like 'https://%'),
+  user_id uuid not null references auth.users on delete cascade,
+  p256dh text not null, auth text not null, at timestamptz not null default now()
+);
+create table if not exists public.our_keys (id int primary key check (id = 1), pub text not null, priv text not null);
+
+-- Nobody reads or writes these tables directly. Everything goes through the small functions below.
+do $$
+declare t text;
+begin
+  foreach t in array array['our_link','our_status','our_feed','our_push','our_keys'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+  end loop;
+end $$;
+
+-- "I am doing this now." p_item is the line the other one is told, or null to tell nothing.
+create or replace function public.our_tell(p_key text, p_since timestamptz, p_now jsonb, p_day jsonb, p_force boolean default false, p_item jsonb default null)
+returns text language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid(); you uuid; s public.our_status; fresh boolean;
+begin
+  select partner into you from public.our_link where user_id = uid; if you is null then return 'not linked'; end if;
+  if length(p_now::text) > 2000 or length(p_day::text) > 20000 then return 'too long'; end if;
+  insert into public.our_status (user_id) values (uid) on conflict do nothing;
+  select * into s from public.our_status where user_id = uid for update;
+  if s.paused then return 'paused'; end if;
+  if s.key <> p_key and s.since > p_since and not p_force then return 'old'; end if;          -- a device that was asleep must not undo newer news
+  fresh := s.key <> p_key;
+  update public.our_status set key = p_key, since = p_since, now = p_now, day = s.day || coalesce(p_day, '{}'), at = pg_catalog.now() where user_id = uid;
+  if fresh and p_item is not null and p_since > pg_catalog.now() - interval '10 minutes' then
+    insert into public.our_feed (from_user, to_user, kind, say, icon, token) values (uid, you, 'act', left(p_item->>'say', 300), left(coalesce(p_item->>'icon', ''), 20), 'a:' || p_key) on conflict do nothing;
+    delete from public.our_feed where from_user = uid and kind = 'act' and at < pg_catalog.now() - interval '2 days';
+  end if;
+  return case when fresh then 'told' else 'same' end;
+end $$;
+
+-- A message in your own words.
+create or replace function public.our_say(p_text text, p_token text) returns text language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid(); you uuid; t text := trim(coalesce(p_text, ''));
+begin
+  select partner into you from public.our_link where user_id = uid; if you is null then return 'not linked'; end if;
+  if t = '' then return 'empty'; end if;
+  insert into public.our_feed (from_user, to_user, kind, say, token) values (uid, you, 'msg', left(t, 300), 'm:' || left(p_token, 60)) on conflict do nothing;
+  delete from public.our_feed where from_user = uid and at < pg_catalog.now() - interval '60 days';
+  return 'sent';
+end $$;
+
+-- Names, and pausing. Pausing also wipes what was shared.
+create or replace function public.our_set(p_call text default null, p_me text default null, p_paused boolean default null) returns text language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid();
+begin
+  if not exists (select 1 from public.our_link where user_id = uid) then return 'not linked'; end if;
+  insert into public.our_status (user_id) values (uid) on conflict do nothing;
+  update public.our_status set call = coalesce(left(p_call, 40), call), me = coalesce(left(p_me, 40), our_status.me), paused = coalesce(p_paused, paused) where user_id = auth.uid();
+  if p_paused then update public.our_status set key = '', since = null, now = '{}', day = '{}' where user_id = auth.uid(); end if;
+  return 'saved';
+end $$;
+
+-- Everything a screen needs, in one small answer.
+create or replace function public.our_look(p_after bigint default 0) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare uid uuid := auth.uid(); you uuid; a public.our_status; b public.our_status;
+begin
+  select partner into you from public.our_link where user_id = uid; if you is null then return jsonb_build_object('linked', false); end if;
+  select * into a from public.our_status where user_id = uid; select * into b from public.our_status where user_id = you;
+  return jsonb_build_object('linked', true, 'time', pg_catalog.now(), 'paused', coalesce(a.paused, false), 'call', coalesce(a.call, ''), 'key', coalesce(a.key, ''),
+    'them', jsonb_build_object('now', coalesce(b.now, '{}'), 'day', coalesce(b.day, '{}'), 'me', coalesce(b.me, ''), 'paused', coalesce(b.paused, false), 'at', b.at, 'push', exists (select 1 from public.our_push where user_id = you)),
+    'last', coalesce((select max(id) from public.our_feed where to_user = uid), 0),
+    'due', exists (select 1 from public.our_push p where p.user_id = you) and exists (select 1 from public.our_feed where from_user = uid and not pushed and at > pg_catalog.now() - interval '5 minutes'),
+    'items', coalesce((select jsonb_agg(x order by x.id) from (select id, kind, say, icon, at from public.our_feed where to_user = uid and id > p_after and at > pg_catalog.now() - interval '1 day' order by id desc limit 10) x), '[]'),
+    'msgs', coalesce((select jsonb_agg(x order by x.id) from (select id, say, at, from_user = uid as mine from public.our_feed where kind = 'msg' and (to_user = uid or from_user = uid) order by id desc limit 12) x), '[]'));
+end $$;
+
+-- A phone that wants notifications.
+create or replace function public.our_phone(p_endpoint text, p_p256dh text, p_auth text, p_on boolean default true) returns text language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid();
+begin
+  if not exists (select 1 from public.our_link where user_id = uid) then return 'not linked'; end if;
+  if not p_on then delete from public.our_push where user_id = uid and endpoint = p_endpoint; return 'off'; end if;
+  insert into public.our_push (endpoint, user_id, p256dh, auth) values (p_endpoint, uid, p_p256dh, p_auth)
+    on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, at = pg_catalog.now();
+  return 'on';
+end $$;
+
+-- "Good night" and "Woke up" come from the sleep screen and the iPhone shortcuts. Later corrections tell nothing.
+create or replace function public.our_sleep() returns trigger language plpgsql security definer set search_path = '' as $$
+declare you uuid; t timestamp := pg_catalog.now() at time zone 'Asia/Kolkata'; k text; v time; line text; n jsonb;
+begin
+  select partner into you from public.our_link where user_id = new.user_id; if you is null then return new; end if;
+  if new.bed is not null and (tg_op = 'INSERT' or new.bed is distinct from old.bed) and new.day = (t + interval '12 hours')::date then v := new.bed; k := 'bed'; line := 'said good night'; n := '{"n":"Sleeping","ic":"sleep","g":"sleep"}';
+  elsif new.wake is not null and (tg_op = 'INSERT' or new.wake is distinct from old.wake) and new.day = t::date then v := new.wake; k := 'wake'; line := 'woke up'; n := '{"n":"Awake","ic":"wake","g":"health"}';
+  else return new; end if;
+  if abs(extract(epoch from (t::time - v))) between 900 and 85500 then return new; end if;
+  insert into public.our_status (user_id) values (new.user_id) on conflict do nothing;
+  update public.our_status set key = k || ':' || new.day, since = pg_catalog.now(), now = n || jsonb_build_object('s', pg_catalog.now()), at = pg_catalog.now() where user_id = new.user_id and not paused;
+  if found then insert into public.our_feed (from_user, to_user, kind, say, icon, token) values (new.user_id, you, 'act', line, n->>'ic', 'h:' || k || ':' || new.day) on conflict do nothing; end if;
+  return new;
+exception when others then return new;                                                          -- sleep is always saved, whatever happens here
+end $$;
+drop trigger if exists our_sleep on public.health;
+create trigger our_sleep after insert or update on public.health for each row execute function public.our_sleep();
+
+-- Only the notification sender (our-push) may use these three.
+create or replace function public.our_push_take(p_user uuid) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare you uuid; l jsonb;
+begin
+  select partner into you from public.our_link where user_id = p_user; if you is null then return '{}'; end if;
+  with u as (update public.our_feed set pushed = true where from_user = p_user and not pushed and at > pg_catalog.now() - interval '5 minutes' returning id, kind, say, icon, at)
+    select jsonb_agg(u order by u.id) into l from u;
+  return jsonb_build_object('items', coalesce(l, '[]'), 'name', coalesce((select nullif(call, '') from public.our_status where user_id = you), (select nullif(me, '') from public.our_status where user_id = p_user), 'Our Day'),
+    'subs', coalesce((select jsonb_agg(jsonb_build_object('endpoint', endpoint, 'p256dh', p256dh, 'auth', auth)) from public.our_push where user_id = you), '[]'));
+end $$;
+create or replace function public.our_push_keys(p_pub text default null, p_priv text default null) returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  if p_pub is not null then insert into public.our_keys values (1, p_pub, p_priv) on conflict do nothing; end if;
+  return (select jsonb_build_object('pub', pub, 'priv', priv) from public.our_keys where id = 1);
+end $$;
+create or replace function public.our_push_gone(p_endpoint text) returns void language sql security definer set search_path = '' as $$ delete from public.our_push where endpoint = p_endpoint $$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array['our_tell(text,timestamptz,jsonb,jsonb,boolean,jsonb)','our_say(text,text)','our_set(text,text,boolean)','our_look(bigint)','our_phone(text,text,text,boolean)','our_push_take(uuid)','our_push_keys(text,text)','our_push_gone(text)','our_sleep()'] loop
+    execute 'revoke all on function public.' || f || ' from public, anon, authenticated';
+    if f like 'our_push_%' then execute 'grant execute on function public.' || f || ' to service_role';
+    elsif f <> 'our_sleep()' then execute 'grant execute on function public.' || f || ' to authenticated'; end if;
+  end loop;
+end $$;
+
+-- Join the two logins.
+insert into public.our_link (user_id, partner)
+  select a.id, b.id from auth.users a join auth.users b on (a.email = 'tarun@tarun-os.invalid' and b.email = 'our@tarun-os.invalid') or (a.email = 'our@tarun-os.invalid' and b.email = 'tarun@tarun-os.invalid')
+  on conflict (user_id) do update set partner = excluded.partner;
+
+notify pgrst, 'reload schema';
+select case when (select count(*) from public.our_link) = 2 then 'Our Day is ready' else 'Almost: first add the login our@tarun-os.invalid in Authentication, Users. Then run this again' end as result;

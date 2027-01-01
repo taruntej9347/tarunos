@@ -1,6 +1,6 @@
 // Lets Tarun Box open without internet. It looks after box.html only: the rest of Tarun OS is not touched.
 // The newest files are always tried first; the saved copy is used when there is no connection.
-const NAME = 'tarun-box-4', FILES = ['box.html', 'box.css', 'box.js', 'box.json', 'box-icon.png', 'style.css', 'extra.css', 'supabase.js', 'config.js', 'db.js', 'study.js', 'act.js', 'plan.js', 'money.js'];
+const NAME = 'tarun-box-5', FILES = ['box.html', 'box.css', 'box.js', 'box.json', 'box-icon.png', 'style.css', 'extra.css', 'supabase.js', 'config.js', 'db.js', 'study.js', 'act.js', 'plan.js', 'money.js', 'our.js', 'our-me.js', 'our.css'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES))) });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k.startsWith('tarun-box-') && k !== NAME).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

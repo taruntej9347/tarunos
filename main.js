@@ -1,5 +1,5 @@
 // The shell: signing in, moving between pages, and every button that is not part of the quiz.
-const GROUPS = { syllabus: [['syllabus', 'Topics'], ['map', 'Map']], prelims: [['practice', 'Practice'], ['years', 'Year papers'], ['mock', 'Mock test'], ['mistakes', 'Mistakes']], stats: [['kpi', 'Progress'], ['pace', 'Pace'], ['ready', 'Readiness'], ['analysis', 'Quiz'], ['day', 'Phone time'], ['week', 'Weekly report']], tools: [['calc', 'Prelims calculator'], ['stand', 'Where would I stand?'], ['cadre', 'Cadre simulation']], plan: [['myday', 'My day'], ['plan', "Today's plan"]], health: [['health', 'Sleep and steps'], ['fuel', 'Fuel today'], ['cook', 'What can I cook?'], ['fweek', 'Week and shopping'], ['ftarget', 'My target']], money: [['money', 'Overview'], ['mlist', 'Entries'], ['mplan', 'Budgets and goals'], ['myear', 'The year'], ['macc', 'Accounts']], register: [['reg', 'Overview'], ['explorer', 'Explorer'], ['stages', 'Exam stages'], ['repeats', 'Repeat rankers']] };
+const GROUPS = { syllabus: [['syllabus', 'Topics'], ['map', 'Map']], prelims: [['practice', 'Practice'], ['years', 'Year papers'], ['mock', 'Mock test'], ['mistakes', 'Mistakes']], stats: [['kpi', 'Progress'], ['pace', 'Pace'], ['ready', 'Readiness'], ['analysis', 'Quiz'], ['day', 'Phone time'], ['week', 'Weekly report']], tools: [['calc', 'Prelims calculator'], ['stand', 'Where would I stand?'], ['cadre', 'Cadre simulation']], plan: [['myday', 'My day'], ['plan', "Today's plan"], ['our', 'Our Day']], health: [['health', 'Sleep and steps'], ['fuel', 'Fuel today'], ['cook', 'What can I cook?'], ['fweek', 'Week and shopping'], ['ftarget', 'My target']], money: [['money', 'Overview'], ['mlist', 'Entries'], ['mplan', 'Budgets and goals'], ['myear', 'The year'], ['macc', 'Accounts']], register: [['reg', 'Overview'], ['explorer', 'Explorer'], ['stages', 'Exam stages'], ['repeats', 'Repeat rankers']] };
 const SECTIONS = ['login', 'home', 'years', 'practice', 'quiz', 'result', 'analysis', 'page'];
 const groupOf = v => v === 'dayplan' ? 'plan' : ['quiz', 'result'].includes(v) ? 'prelims' : Object.keys(GROUPS).find(g => GROUPS[g].some(x => x[0] === v)) || v;
 let now = 'login', paceRO;
@@ -31,7 +31,7 @@ function drawPage() {
   paceRO?.disconnect(); $('page').innerHTML = VIEW[now]();
   if (now === 'pace') { paceRO = new ResizeObserver(drawPace); paceRO.observe($('pace-svg')) } if (now === 'cadre') mountCadre(); if (now === 'map') mapMount(); if (['myday'].includes(now)) calScroll(); if (now === 'dayplan') plannerScroll();
 }
-function drawGoal() { const n = streak(); $('goal').innerHTML = `<b>${pl(n, 'day')}</b>${n ? 'in a row. Study today to keep it going.' : 'Study today to start a streak.'}` }
+function drawGoal() { const n = streak(); const say = n ? `${pl(n, 'day')} in a row. Study today to keep it going.` : 'Study today to start a streak.'; $('goal').title = say; $('goal').setAttribute('role', 'img'); $('goal').setAttribute('aria-label', say); $('goal').innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 5.500 5.500 5.500 11a5.500 5.500 0 0 1-11 0c0-2 1-3.500 2-4.500.5 1.500 1.500 2 2 2C10 8.500 10.500 5.500 12 3z"/></svg><b>${n}</b>` }
 function drawPace() {
   const S = study(), svg = $('pace-svg'); if (!svg || !S.total) return; const W = svg.clientWidth, H = 260, pre = from(S.G.pre), t0 = S.first, span = Math.max(1, dd(pre, t0)), x = d => 38 + dd(d, t0) / span * (W - 54), y = n => 226 - n / S.total * 200, td = S.asOf;
   let n = Math.max(0, S.done - S.L.length), p = `M${x(t0)} ${y(n)}`, g = ''; for (const r of S.L) { n++; p += `L${x(from(r[0])).toFixed(1)} ${y(Math.min(n, S.done)).toFixed(1)}` } p += `L${x(td)} ${y(S.done)}`; const proj = Math.min(S.total, S.done + S.p7 * S.dP);
@@ -126,13 +126,13 @@ document.addEventListener('submit', e => {
 
 // ---------- staying in step with the Tarun Box and the phone ----------
 // Pages with something half typed in them are left alone; they are fresh again the next time you open them.
-const LIVEPAGES = ['home', 'myday', 'dayplan', 'fuel', 'fweek', 'money'], T0 = () => iso(new Date());
+const LIVEPAGES = ['home', 'myday', 'our', 'dayplan', 'fuel', 'fweek', 'money'], T0 = () => iso(new Date());
 const calmNow = () => !DG && !document.querySelector('dialog[open]') && !document.activeElement?.matches?.('input:not([type=checkbox]),textarea,select');
 let lastLoad = 0;
 async function stayFresh() {
   if (!started || !uid || document.hidden || !lastLoad) return;
   if (Date.now() - lastLoad > 20 * 6e4 && now !== 'quiz' && !unsent) { lastLoad = Date.now(); try { await loadLive(); fromState() } catch { return } if (LIVEPAGES.includes(now) && calmNow()) refreshUI(); return }
-  const diff = await freshen(['tasks', 'routine', 'box', 'act-kinds', 'goals', 'fuel', 'fuel-have', 'weights', 'overlap-ok', 'missed-ok', 'ticks-' + T0(), 'food-' + T0(), ...planKeys()]); if (!diff || now === 'quiz') return;
+  const diff = await freshen(['tasks', 'routine', 'box', 'act-kinds', 'goals', 'fuel', 'fuel-have', 'weights', 'overlap-ok', 'missed-ok', 'our', 'ticks-' + T0(), 'food-' + T0(), ...planKeys()]); if (!diff || now === 'quiz') return;
   if (LIVEPAGES.includes(now) && calmNow()) refreshUI(); else if (now === 'log') drawTimed();
 }
 setInterval(stayFresh, 30000); document.addEventListener('visibilitychange', () => { if (!document.hidden) stayFresh() });

@@ -136,10 +136,11 @@ const V = {
   }
 };
 const TABS = [['now', 'Now', '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>'], ['plan', 'Plan', '<path d="M5 6h14M5 12h14M5 18h9"/>'], ['log', 'Activities', '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>'], ['today', 'Today', '<path d="M5 20v-7M12 20V5M19 20v-10"/>']];
-let drawnTab = '';
+if (window.ourPage) { TABS.push(['our', 'Our Day', '<path d="M12 20C5 15.500 3.500 12 3.500 9a4.500 4.500 0 0 1 8.500-2 4.500 4.500 0 0 1 8.500 2c0 3-1.500 6.500-8.500 11z"/>']); V.our = window.ourPage; window.ourOpen = () => { wakeUp(); tab = 'our'; draw() } }
+let drawnTab = '', restedOn = '';
 function draw() {
   if (!uid) return; const v = $('view'), y = drawnTab === tab ? v.scrollTop : 0, typed = $('bt-t')?.value, inIt = document.activeElement?.id === 'bt-t';
-  $('nav').innerHTML = TABS.map(([k, n, p]) => `<button data-tab="${k}" aria-pressed="${k === tab}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>${n}</button>`).join('');
+  $('nav').innerHTML = TABS.map(([k, n, p]) => `<button data-tab="${k}" aria-pressed="${k === tab}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>${k === 'our' ? esc(window.ourName()) : n}</button>`).join('');
   v.innerHTML = (needsSetup ? '<p class="net">Open My Day in Tarun OS once and run its database step, so that activities can be saved online.</p>' : offline || (unsent && sendError) ? '<p class="net">No internet. Everything is saved on this phone and will be sent later.</p>' : '') + V[tab]();
   drawnTab = tab; v.scrollTop = y; if (typed && $('bt-t')) $('bt-t').value = typed; if (inIt) $('bt-t')?.focus();
 }
@@ -167,7 +168,7 @@ document.addEventListener('click', async e => {
   if ('pe' in d) editSlot(d.pe);
   if (d.tx) { await setKv('tasks', kv('tasks', []).filter(x => x.k !== d.tx)); draw() }
   if (d.bstart) { const was = running(); navigator.vibrate?.(20); await startAct(d.bstart); tab = 'now'; draw(); if ((was?.kind === 'class' || pauseOf(was) === 'class') && d.bstart !== 'class') classEnded() }
-  if (d.astart) tab = 'now';                                                          // act.js has already heard this tap and starts it
+  if (d.astart && tab !== 'our') tab = 'now';                                                          // act.js has already heard this tap and starts it
   if ('bstop' in d) { const was = running(); navigator.vibrate?.(20); await stopAct(); focusTick(); draw(); if (was?.kind === 'class' || pauseOf(was) === 'class') classEnded() }
   if ('snooze' in d) { snooze = { id: running()?.id, at: Date.now() + ASK * 6e4 }; draw() }
   if ('wasback' in d) wasBack();
@@ -194,8 +195,8 @@ document.addEventListener('submit', async e => {
 // ---------- staying on, and resting ----------
 let lock = null;
 async function keepOn() { if (lock || document.hidden || !uid) return; try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null }) } catch { lock = null } }
-function wakeUp() { lastTouch = Date.now(); if ($('wake').hidden) return; $('wake').hidden = true; document.body.classList.remove('amb', 'x-night'); $('app').style.transform = ''; if (calm()) draw() }
-function rest() { if (tab !== 'now') tab = 'now'; $('wake').hidden = false; document.body.classList.add('amb'); draw() }
+function wakeUp() { lastTouch = Date.now(); if ($('wake').hidden) return; $('wake').hidden = true; document.body.classList.remove('amb', 'x-night'); $('app').style.transform = ''; if (restedOn) { tab = restedOn; restedOn = '' } if (calm()) draw() }
+function rest() { restedOn = tab === 'our' ? 'our' : ''; if (tab !== 'now') tab = 'now'; $('wake').hidden = false; document.body.classList.add('amb'); draw() }
 $('wake').onclick = e => { e.stopPropagation(); wakeUp() };                                 // the first tap only wakes the screen
 for (const x of ['pointerdown', 'keydown', 'wheel']) addEventListener(x, () => { if ($('wake').hidden) lastTouch = Date.now(); keepOn() }, { passive: true });
 
@@ -223,7 +224,7 @@ async function full() {
 async function light() {
   if (busy || document.hidden || !uid) return; if (Date.now() - lastFull > 30 * 6e4) return full(); busy = true; const c = changes, d0 = plus(new Date(), -2), was = JSON.stringify([state.activities.slice(-40), state.settings.length, kv('tasks'), ticks(), ...planKeys().map(k => kv(k, 0)), state.classes.length, state.attempts.length, state.health.at(-1)]);
   try {
-    await flush(); const day = iso(plus(new Date(), 1)), [a, h, s, cl] = await Promise.all([fetchAll('activities', q => q.gte('start_at', d0.toISOString())), fetchAll('health', q => q.gte('day', iso(d0))), sb.from('settings').select('key,value').in('key', ['tasks', 'routine', 'box', 'goals', 'act-kinds', 'overlap-ok', 'food-' + T(), 'ticks-' + T(), ...planKeys()]), fetchAll('classes', q => q.gte('day', iso(d0))), quizToday()]); if (s.error) throw s.error;
+    await flush(); const day = iso(plus(new Date(), 1)), [a, h, s, cl] = await Promise.all([fetchAll('activities', q => q.gte('start_at', d0.toISOString())), fetchAll('health', q => q.gte('day', iso(d0))), sb.from('settings').select('key,value').in('key', ['tasks', 'routine', 'box', 'our', 'goals', 'act-kinds', 'overlap-ok', 'food-' + T(), 'ticks-' + T(), ...planKeys()]), fetchAll('classes', q => q.gte('day', iso(d0))), quizToday()]); if (s.error) throw s.error;
     if (c === changes) {
       state.activities = [...state.activities.filter(r => Date.parse(r.start_at) < +d0), ...a].sort((p, q) => Date.parse(p.start_at) - Date.parse(q.start_at)); state.health = [...state.health.filter(r => r.day < iso(d0)), ...h]; { const have = new Set(cl.map(r => r.id)); state.classes = [...state.classes.filter(r => r.day < iso(d0) && !have.has(r.id)), ...cl] }
       for (const r of s.data) { const i = state.settings.findIndex(x => x.key === r.key); if (i < 0) state.settings.push(r); else state.settings[i] = { ...state.settings[i], ...r } } await applyOutbox();
