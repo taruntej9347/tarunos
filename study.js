@@ -49,7 +49,7 @@ function mistakes() {
   return Object.values(m).sort((a, b) => b.at - a.at).map(x => ({ ...x, why: why[x.q.id] || '' }));
 }
 const topicName = k => k.slice(k.indexOf('/') + 1);
-const weakest = () => group(q => q.subject + '/' + q.topic).filter(x => x.wrong && !x.k.startsWith('Current affairs')).sort((a, b) => a.acc - b.acc || b.n - a.n);
+const weakest = () => group(q => q.subject + '/' + q.topic).filter(x => x.wrong && !x.k.startsWith('Current affairs') && Q.some(q => q.subject + '/' + q.topic === x.k)).sort((a, b) => a.acc - b.acc || b.n - a.n);
 function planItems() {
   const S = study(), cur = currentMod(S), due = dueList().filter(x => dd(x.w, new Date()) <= 0), weak = weakest()[0], l = [], logged = S.L.filter(x => x[0] === iso(new Date())).length;
   if (cur) l.push({ k: 'class', t: `Watch class ${nextClass(cur)} of ${cur.name}`, s: `${(T => T ? 'Next topic: ' + T.n + '. ' : '')(nextTopic(cur.code))}${logged} of ${S.G.classes} classes logged today`, m: 180, go: 'log', b: 'Log it' });

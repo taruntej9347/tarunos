@@ -10,7 +10,8 @@ function fromState() {
   const at = Object.keys(SUBJ); Q.sort((a, b) => at.indexOf(a.subject) - at.indexOf(b.subject) || a.page - b.page);
   byId = Object.fromEntries(Q.map(q => [q.id, q]));
   attempts = state.attempts.map(r => ({ id: r.id, end: Date.parse(r.finished_at), secs: r.seconds, label: r.label, mode: r.mode, ans: r.answers })).sort((a, b) => a.end - b.end);
-  if (run && Q.length && !run.ids.every(id => byId[id])) { run = null; store.set('run', null) }
+  if (run && Q.length && !run.ids.every(id => byId[id] || TQ.GEN(id))) { run = null; store.set('run', null) }
+  TQ.add();
 }
 
 // ---------- helpers ----------
@@ -31,7 +32,7 @@ function stem(t) {
   }
   flush(); return `<div class="stem">${out}</div>`;
 }
-const info = (q, reveal) => `<div class="infobox"><dl>${q.year ? `<dt>Year</dt><dd><b>${q.year}</b></dd>` : ''}${q.page ? `<dt>PDF page</dt><dd><b>${q.page}</b> (printed as ${esc(q.book)})</dd>` : q.book ? `<dt>Magazine</dt><dd><b>${esc(q.book)}</b></dd>` : ''}<dt>Subject</dt><dd>${esc(q.subject)}</dd><dt>Topic</dt><dd>${esc(q.topic)}</dd><dt>Type</dt><dd>${esc(q.type)}</dd><dt>Difficulty</dt><dd>${esc(q.difficulty)}</dd><dt>Source</dt><dd>${esc(q.src)}</dd></dl>${reveal && q.flag ? `<p class="flag">${esc(q.flag)}</p>` : ''}
+const info = (q, reveal) => q.gen ? `<div class="infobox"><p><b>A new question</b>, made from checked facts on this topic. It is not from a real UPSC paper.</p><dl><dt>Topic</dt><dd>${esc(q.topic)}</dd><dt>Type</dt><dd>${esc(q.type)}</dd></dl></div>` : `<div class="infobox"><dl>${q.year ? `<dt>Year</dt><dd><b>${q.year}</b></dd>` : ''}${q.page ? `<dt>PDF page</dt><dd><b>${q.page}</b> (printed as ${esc(q.book)})</dd>` : q.book ? `<dt>Magazine</dt><dd><b>${esc(q.book)}</b></dd>` : ''}<dt>Subject</dt><dd>${esc(q.subject)}</dd><dt>Topic</dt><dd>${esc(q.topic)}</dd><dt>Type</dt><dd>${esc(q.type)}</dd><dt>Difficulty</dt><dd>${esc(q.difficulty)}</dd><dt>Source</dt><dd>${esc(q.src)}</dd></dl>${reveal && q.flag ? `<p class="flag">${esc(q.flag)}</p>` : ''}
   <details class="fix"><summary>Correct this question</summary><div class="row"><label class="pick"><span>Difficulty</span><select data-fix="difficulty" data-q="${esc(q.id)}">${DIFF.map(d => `<option ${d === q.difficulty ? 'selected' : ''}>${d}</option>`).join('')}</select></label>${reveal ? `<label class="pick"><span>Correct answer</span><select data-fix="answer" data-q="${esc(q.id)}">${LET.map(l => `<option ${l === q.a ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}</div><p class="small soft">Saved for every future attempt.${reveal ? ' Past scores are worked out again with the new answer.' : ' You can change the answer after you submit.'}</p></details></div>`;
 function options(q, mine, reveal) {
   return q.o.map((t, i) => {
@@ -40,7 +41,7 @@ function options(q, mine, reveal) {
     return `<button class="opt${ok ? ' ok' : ''}${no ? ' no' : ''}${reveal && l === mine ? ' me' : ''}" data-l="${l}" ${reveal ? 'disabled' : `aria-pressed="${l === mine}"`}><u>${l}</u><span>${esc(t)}</span>${tag ? `<em>${tag}</em>` : ''}</button>`;
   }).join('');
 }
-const expl = q => q.ex ? `<div class="expl"><b>Why:</b> ${esc(q.ex)}<br><span class="small soft">${esc(q.src)}</span></div>` : '';
+const expl = q => q.gen ? TQ.why(q) : q.ex ? `<div class="expl"><b>Why:</b> ${esc(q.ex)}<br><span class="small soft">${esc(q.src)}</span></div>` : '';
 function ask(title, text, yes, fn) { $('ask-title').textContent = title; $('ask-text').textContent = text; $('ask-yes').textContent = yes; $('ask-yes').onclick = () => { $('ask').close(); fn() }; $('ask').showModal() }
 $('ask-no').onclick = () => $('ask').close();
 
@@ -113,10 +114,11 @@ function begin(ids, lab, limit) { run = { limit: limit || 0, id: Date.now().toSt
 function quiz() { show('quiz'); infoOpen = false; drawQ(); let last = Date.now(); tick = setInterval(() => { const n = Date.now(); run.secs += Math.min(2, (n - last) / 1000); last = n; clock(); if (run) store.set('run', run) }, 1000) }
 const clock = () => { const s = run.limit ? Math.max(0, run.limit - Math.round(run.secs)) : Math.round(run.secs); if (run.limit && !s) return finish(); $('q-time').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + (run.limit ? ' left' : '') };
 function drawQ() {
+  if (!byId[run.ids[run.i]]) { $('q-card').innerHTML = '<p>Loading the question…</p>'; return TQ.ready(run.ids).then(() => { if (!run) return; if (!byId[run.ids[run.i]]) { const was = run.ids[run.i]; run.ids = run.ids.filter(x => byId[x]); delete run.ans[was]; run.i = 0; if (!run.ids.length) { run = null; store.set('run', null); return show('practice') } } drawQ() }, () => { $('q-card').innerHTML = '<p>This question could not be loaded. Check your internet connection and open the quiz again.</p>' }) }
   const q = byId[run.ids[run.i]], mine = run.ans[q.id], reveal = run.instant && !!mine, end = run.i === run.ids.length - 1;
   $('q-pos').innerHTML = `Question <b>${run.i + 1}</b> of ${run.ids.length}`; clock();
   $('q-info').setAttribute('aria-expanded', infoOpen);
-  $('q-card').innerHTML = (infoOpen ? info(q, reveal) : '') + stem(q.q) + options(q, mine, reveal) + (reveal ? expl(q) : '');
+  $('q-card').innerHTML = (infoOpen ? info(q, reveal) : '') + TQ.tagOf(q, run.tq) + stem(q.q) + options(q, mine, reveal) + (reveal ? expl(q) : '');
   $('q-prev').disabled = !run.i; $('q-next').disabled = end; $('q-clear').disabled = !mine || reveal;
   $('q-sheet').innerHTML = run.ids.map((id, i) => `<button data-i="${i}" class="${run.ans[id] ? 'done' : ''}" ${i === run.i ? 'aria-current="true"' : ''} aria-label="Question ${i + 1}${run.ans[id] ? ', answered' : ''}">${i + 1}</button>`).join('');
   store.set('run', run);
@@ -143,14 +145,14 @@ function result(a) {
   <div class="score"><div><b>${m.right}</b>Correct</div><div><b>${m.wrong}</b>Wrong</div><div><b>${m.skipped}</b>Skipped</div></div>
   <div class="split" aria-hidden="true"><i style="${w(m.right)};background:var(--ok)"></i><i style="${w(m.wrong)};background:var(--no)"></i><i style="${w(m.skipped)};background:var(--line)"></i></div>
   <p>Accuracy on answered questions: <b>${pct(m.acc)}</b>. UPSC marks: <b>${m.marks.toFixed(2)}</b> of ${m.total * 2} <span class="soft">(+2 for correct, −0.67 for wrong)</span></p>
-  <div class="row" style="margin:20px 0 28px"><button class="btn go" id="again">Attempt these again</button><button class="btn" id="new">New attempt</button></div>
+  <div class="row" style="margin:20px 0 28px"><button class="btn go" id="again">Attempt these again</button>${TQ.again(a)}<button class="btn" id="new">New attempt</button></div>
   <h2>Review</h2><div class="chips tabs" id="rev-f"></div><div id="rev"></div>`;
   $('new').onclick = () => show('practice');
   $('again').onclick = () => { const f = () => begin(Object.keys(a.ans).filter(i => byId[i]), a.label); run ? ask('Start a new attempt?', 'Your unfinished attempt will be discarded and not saved.', 'Start new', f) : f() };
   const kind = id => !a.ans[id] ? 'skipped' : a.ans[id] === byId[id].a ? 'right' : 'wrong';
   const draw = () => {
     $('rev-f').innerHTML = [['all', 'All', m.total], ['wrong', 'Wrong', m.wrong], ['skipped', 'Skipped', m.skipped], ['right', 'Correct', m.right]].map(([k, l, n]) => chip('rev', k, l, n, revFilter === k)).join('');
-    $('rev').innerHTML = Object.keys(a.ans).filter(id => byId[id]).map((id, i) => [id, i]).filter(([id]) => revFilter === 'all' || kind(id) === revFilter).map(([id, i]) => { const q = byId[id]; return `<div class="rev"><div class="qhead"><span>Question <b>${i + 1}</b>${a.ans[id] ? '' : ', skipped'}</span><button class="info" data-q="${esc(id)}" aria-label="Year and page number" aria-expanded="false">i</button></div><div></div>${stem(q.q)}${options(q, a.ans[id], true)}${expl(q)}</div>` }).join('');
+    $('rev').innerHTML = Object.keys(a.ans).filter(id => byId[id]).map((id, i) => [id, i]).filter(([id]) => revFilter === 'all' || kind(id) === revFilter).map(([id, i]) => { const q = byId[id]; return `<div class="rev"><div class="qhead"><span>Question <b>${i + 1}</b>${a.ans[id] ? '' : ', skipped'}</span><button class="info" data-q="${esc(id)}" aria-label="Year and page number" aria-expanded="false">i</button></div><div></div>${TQ.tagOf(q, Object.keys(a.ans).some(TQ.GEN))}${stem(q.q)}${options(q, a.ans[id], true)}${expl(q)}</div>` }).join('');
   };
   draw();
   $('rev-f').onclick = e => { const b = e.target.closest('.chip'); if (b) { revFilter = b.dataset.v; draw() } };
