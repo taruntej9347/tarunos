@@ -1,11 +1,11 @@
 {
- "at": "2027-01-02T11:25:35+05:30",
+ "at": "2027-01-02T13:18:19+05:30",
  "sources": [
   {
    "s": "PIB",
    "u": "https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3&reg=3",
    "state": "ok",
-   "new": 9
+   "new": 5
   },
   {
    "s": "RBI",
@@ -17,37 +17,37 @@
    "s": "The Hindu",
    "u": "https://www.thehindu.com/news/national/feeder/default.rss",
    "state": "ok",
-   "new": 48
+   "new": 14
   },
   {
    "s": "The Hindu",
    "u": "https://www.thehindu.com/news/international/feeder/default.rss",
    "state": "ok",
-   "new": 22
+   "new": 4
   },
   {
    "s": "The Hindu editorial",
    "u": "https://www.thehindu.com/opinion/editorial/feeder/default.rss",
    "state": "ok",
-   "new": 2
+   "new": 0
   },
   {
    "s": "The Hindu opinion",
    "u": "https://www.thehindu.com/opinion/lead/feeder/default.rss",
    "state": "ok",
-   "new": 1
+   "new": 0
   },
   {
    "s": "The Hindu",
    "u": "https://www.thehindu.com/business/feeder/default.rss",
    "state": "ok",
-   "new": 5
+   "new": 0
   },
   {
    "s": "The Hindu",
    "u": "https://www.thehindu.com/sci-tech/feeder/default.rss",
    "state": "ok",
-   "new": 3
+   "new": 1
   },
   {
    "s": "Indian Express",
@@ -71,7 +71,7 @@
    "s": "Down To Earth",
    "u": "https://www.downtoearth.org.in/feed",
    "state": "ok",
-   "new": 4
+   "new": 1
   },
   {
    "s": "Mongabay India",
