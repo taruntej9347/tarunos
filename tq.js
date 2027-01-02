@@ -47,7 +47,7 @@
   const wordsOf = T => [...new Set((T.n + ' ' + T.subs.join(' ')).toLowerCase().split(/[^a-z0-9-]+/).filter(w => w.length > 4 && !/^(india|indian|types|other|their|which|under|between|features|major|system|state|states|policy|national|issues|important|history|reasons|effects|problems)$/.test(w)))];
   function pastOf(ref, subs) {
     const T = byRef(ref); if (!T) return [];
-    const exact = Object.keys(PAST).filter(id => byId[id] && PAST[id].some(r => r === ref || (r.startsWith(ref + '.') && subs.includes(+r.split('.')[2])))); if (exact.length || IDX.includes(T.si)) return exact;
+    const exact = Object.keys(PAST).filter(id => byId[id] && PAST[id].some(r => r === ref || (r.startsWith(ref + '.') && subs.includes(+r.split('.')[2])))); if (exact.length || Object.values(PAST).some(l => l.some(r => r.startsWith(T.si + '.')))) return exact;
     const g = new Set(PYQ_OF[ref] || []), w = wordsOf(T); return Q.filter(q => g.has(q.subject + '/' + q.topic) && !PAST[q.id]).map(q => { const t = (q.q + ' ' + q.o.join(' ')).toLowerCase(); return [w.filter(x => t.includes(x)).length, q.id] }).filter(x => x[0]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
   }
   // What you answered before: for each fact and each past question, 1 = right last time, -1 = wrong last time.
@@ -122,6 +122,20 @@
   const askBox = () => { const r = C.ask && state.classes.find(x => x.id === C.ask); return r && covOf(r.id)?.t ? `<section class="panel tq-ask"><h2>Try a quiz on these topics?</h2><p>Class ${r.class_no}: ${esc(covText(r.id, 8))}</p><div class="row"><button class="btn go" data-tqc="${esc(r.id)}">Start a quiz</button><button class="btn" data-tqlater>Later</button></div></section>` : '' };
   const saved = id => { C.ask = covOf(id)?.t ? id : '' };
 
+  // ---------- my subject now: the nightly questions follow it ----------
+  const mods = () => study().mods, subj = () => { const v = kv('subject-now', null), m = v && mods().find(x => x.code === v.code); return m ? { m, since: v.since } : { m: currentMod(study()) } };
+  function strip() {
+    const { m, since } = subj(); if (!m) return ''; const l = study().L.at(-1), other = since && l && l[2] !== m.code && l[0] > since && mods().find(x => x.code === l[2]);
+    return `<div class="mstrip tq-now"><span><b>My subject now: ${esc(m.name)}</b><span class="small soft">${other ? `Your last class was ${esc(other.name)}.` : 'New questions on it are added every night.'}</span></span><span class="tq-two">${other ? `<button class="btn go" data-tqnow="${other.code}">Switch to it</button>` : ''}<button class="btn" data-tqsub>Change</button></span></div>`;
+  }
+  const secsIn = code => SYL.map((s, i) => s.m === code ? i : -1).filter(i => i >= 0);
+  async function subjSheet() {
+    const { m } = subj(); let fn = null; const d = () => sheet(`<div class="tq"><h2>What are you studying now?</h2><p class="soft">The night helper writes questions on this subject first. After a change it starts the same night, and the main topics take about two days.</p>
+      <label class="pick"><span>Subject</span><select id="tq-sub">${optl(mods().filter(x => secsIn(x.code).length).map(x => [x.code, x.name]), m?.code)}</select></label><div class="row"><button type="button" class="btn go" data-tqnow="">Save</button><button type="button" class="btn" data-shut>Cancel</button></div>
+      ${fn === false ? `<div class="tipb" style="margin-top:18px"><b>One small step, only once.</b> Until you do it, the night helper stays on Indian Economy. It lets the helper see the code of your subject and nothing else.<ol class="plain"><li><button type="button" class="btn" data-ofile="tq-setup.txt">Copy the text</button></li><li><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none;margin:0" href="https://supabase.com/dashboard/project/${esc(new URL(SUPABASE_URL).hostname.split('.')[0])}/sql/new" target="_blank" rel="noopener noreferrer">Open Supabase</a></li><li>Paste it, press <b>Run</b>, and wait for “Subject now is ready”.</li></ol></div>` : ''}</div>`);
+    d(); let error = null; try { ({ error } = await sb.rpc('subject_now')) } catch { return } if (error && /PGRST202|find the function/i.test((error.code || '') + error.message)) { const v = $('tq-sub')?.value; if (!v) return; fn = false; d(); $('tq-sub').value = v }
+  }
+
   // ---------- what a question shows ----------
   const fmtD = d => new Date(d + 'T12:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   const tagOf = (q, mixed) => q.gen ? `<p class="tq-tag"><span class="tag n">New question</span>${q.ca ? `<span class="tag c">Current affairs, ${fmtD(q.ca.d)}</span>` : ''}</p>` : mixed ? `<p class="tq-tag"><span class="tag p">${q.subject === 'Current affairs' ? 'Your magazine' : `UPSC Prelims${q.year ? ' ' + q.year : ''}`}</span></p>` : '';
@@ -139,9 +153,10 @@
     if (d.tqs) { const l = C.t[d.k] || []; C.t[d.k] = l.includes(d.tqs) ? l.filter(x => x !== d.tqs) : C.all[d.k].filter(x => x === d.tqs || l.includes(x)); C.inst = $('tq-i').checked; C.say = ''; draw(); return [...document.querySelectorAll('[data-tqs]')].find(x => x.dataset.tqs === d.tqs && x.dataset.k === d.k)?.focus({ preventScroll: true }) }
     if (d.tqn) { C.n = +d.tqn; C.inst = $('tq-i').checked; draw(); return document.querySelector(`[data-tqn="${d.tqn}"]`).focus({ preventScroll: true }) }
     if ('tqgo' in d) return start_(); if ('tqlater' in d) { C.ask = ''; return drawPage() } if ('tqagain' in d) return openFor(last.t, last.title, last.lab);
-    if (d.tqr) return report(d.tqr);
+    if (d.tqr) return report(d.tqr); if ('tqsub' in d) return subjSheet();
+    if ('tqnow' in d) { const c = d.tqnow || $('tq-sub').value; if (c !== kv('subject-now', {})?.code) setKv('subject-now', { code: c, since: iso(new Date()) }); $('sheet')?.close(); return drawPage() }
     if (d.tqk) { setIn('q-reports', d.tqk, d.tx); $('sheet').close(); return document.querySelectorAll('[data-tqr]').forEach(x => { if (byId[x.dataset.tqr]?.keys?.includes(d.tqk) || x.dataset.tqr === d.tqk) x.replaceWith(Object.assign(document.createElement('span'), { className: 'small soft', textContent: 'Reported. It will not be asked again.' })) }) }
     if ('tqcopy' in d) { try { await navigator.clipboard.writeText(Object.entries(kv('q-reports', {})).map(x => x.reverse().join(' — ')).join('\n')); b.textContent = 'Copied' } catch { b.textContent = 'Could not copy' } }
   });
-  window.TQ = { add, ready, build, make, openFor, forClass, forTopic, classBtn, askBox, saved, tagOf, why, again, reports, pickOf, GEN, load: async n => { await base(); await sec(n); return SEC[n] } };
+  window.TQ = { strip, add, ready, build, make, openFor, forClass, forTopic, classBtn, askBox, saved, tagOf, why, again, reports, pickOf, GEN, load: async n => { await base(); await sec(n); return SEC[n] } };
 })();

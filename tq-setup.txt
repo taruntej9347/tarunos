@@ -1,0 +1,14 @@
+-- Tarun OS: lets the nightly helper read ONE thing, the code of the subject you study now (such as MOD-16) and its start date.
+-- Nothing else can be read this way. Your classes, results, health, money and notes stay behind your login.
+-- To switch it off later, run:  drop function public.subject_now();
+create or replace function public.subject_now() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('code', s.value->>'code', 'since', s.value->>'since')
+  from public.settings s join auth.users u on u.id = s.user_id
+  where u.email = 'tarun@tarun-os.invalid' and s.key = 'subject-now'
+    and s.value->>'code' ~ '^MOD-[0-9]{2}$' and s.value->>'since' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+$$;
+revoke all on function public.subject_now() from public;
+grant execute on function public.subject_now() to anon, authenticated;
+notify pgrst, 'reload schema';
+select 'Subject now is ready' as result;
