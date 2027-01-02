@@ -24,7 +24,7 @@ const goalMin = () => {
   if (m === 'goal') { const G = goalsOf(T()), h = G.find(o => o.t === 'study')?.n || 0, c = G.find(o => o.t === 'class')?.n || 0; return Math.max(h * 60, c * classLen()) }
   return slots(T()).filter(s => counts(s.act)).reduce((a, s) => a + s.b - s.a, 0);
 };
-const plannedBy = m => slots(T()).filter(s => counts(s.act)).reduce((a, s) => a + Math.max(0, Math.min(m, s.b) - s.a), 0);
+const classBy = m => slots(T()).filter(s => s.act === 'class').reduce((a, s) => a + Math.max(0, Math.min(m, s.b) - s.a), 0);
 
 // ---------- one sentence: what to do now ----------
 function advice() {
@@ -88,7 +88,7 @@ const clockHtml = () => { const d = new Date(), h = d.getHours(); return `${h % 
 function hero() {
   const r = running(), A = advice(), a = r && actOf(r.kind), par = pauseOf(r), back = par && actOf(par), q = r && sittingOf(r.id), since = r && at12(q ? q.s : r.s), f = par ? '' : focus?.ph, more = '<button data-tab="log">' + (r ? 'Switch' : 'Pick activity') + '</button>';
   let name, sub, say = A.say, btn, bar = A.bar;
-  if (par) { const late = overdue(); name = `${back.n} paused`; sub = `${a.n}, since ${at12(r.s)}`; bar = undefined; say = late ? `Still on the ${a.k === 'call' ? 'call' : 'break'}? ${span((Date.now() - r.s) / 6e4)} so far.` : `${span(runBase(r) / 6e4)} of ${back.n.toLowerCase()} done before this.`; btn = `<button class="m" data-aret>Back to ${esc(back.n.toLowerCase())}</button>${late ? '<button data-snooze>Still on it</button><button data-wasback>I went back earlier</button>' : '<button data-bstop>End both</button>'}` }
+  if (par) { const late = overdue(); name = `${back.n} paused`; sub = `Because of ${a.n.toLowerCase()}, since ${at12(r.s)}`; bar = undefined; say = late ? `Still on the ${a.k === 'call' ? 'call' : 'break'}? ${span((Date.now() - r.s) / 6e4)} so far.` : `${span(runBase(r) / 6e4)} of ${back.n.toLowerCase()} done before this.`; btn = `<button class="m" data-aret>Back to ${esc(back.n.toLowerCase())}</button>${late ? '<button data-snooze>Still on it</button><button data-wasback>I went back earlier</button>' : '<button data-bstop>End both</button>'}` }
   else if (f === 'work') { name = a.n; sub = `Focus round ${rounds() + 1}, time left`; bar = 1 - (focus.end - Date.now()) / (focus.len * 6e4); say = `Started at ${since}. A ${opt().brk} minute break comes next.`; btn = '<button class="m" data-f="end">End round</button><button data-bstop>Stop</button>' }
   else if (f === 'ask') { name = a.n; sub = 'Round finished'; say = `${focus.len} minutes done, ${pl(rounds(), 'round')} today. Take a break?`; btn = `<button class="m" data-f="break">${opt().brk} minute break</button><button data-f="go">Another round</button><button data-f="end">Keep going</button>` }
   else if (f === 'break') { name = 'Break'; sub = 'Time left'; say = `Stand up, drink water. ${actOf(focus.act).n} is next.`; btn = `<button class="m" data-f="back">Back to ${esc(actOf(focus.act).n.toLowerCase())}</button><button data-f="end">Finish</button>` }
@@ -106,9 +106,9 @@ function strip() {
 const today_ = () => { let l = []; try { l = planItems() } catch { l = kv('tasks', []).filter(x => x.d === T()).map(x => ({ k: x.k, t: x.t, s: 'Added by you', own: 1 })) } const t = ticks(); return l.map(x => ({ ...x, done: !!t[x.k] })) };
 const tkRow = x => `<div class="tk ${x.done ? 'done' : ''}"><label><input type="checkbox" data-tk="${esc(x.k)}" ${x.done ? 'checked' : ''}><span>${esc(x.t)}${x.s && !x.own ? `<small>${esc(x.s)}</small>` : ''}</span></label>${x.own ? `<button data-tx="${esc(x.k)}" aria-label="Remove ${esc(x.t)}">×</button>` : ''}</div>`;
 function workBox() {
-  const w = workOn(T()), g = goalMin(), p = plannedBy(nowM()), d = Math.round(w - p), any = slots(T()).some(s => counts(s.act));
+  const w = workOn(T()), g = goalMin(), d = Math.round((dayTotals(T()).kinds.class || 0) - classBy(nowM())), p = w - d, any = slots(T()).some(s => s.act === 'class' && s.a <= nowM());      // behind or ahead is about classes only
   if (!g) { const l = Array.from({ length: 7 }, (_, i) => workOn(iso(plus(new Date(), -i - 1)))).filter(x => x > 0), avg_ = l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0; return `<section class="x-work"><p><span><b>${span(w)}</b> worked today</span></p><p>${avg_ ? `<span>Your usual day: ${span(avg_)}</span>` : '<span>No plan today</span>'}</p></section>` }
-  return `<section class="x-work"><p><span><b>${span(w)}</b> worked today</span><span>of ${span(g)}</span></p><div class="w-bar"><i style="width:${Math.min(100, w / g * 100)}%"></i>${any && p > 0 && p < g ? `<em style="left:${p / g * 100}%"></em>` : ''}</div><p>${w >= g ? '<span class="ahead">Goal reached</span>' : `<span>${span(g - w)} to go</span>`}${any && w < g ? d < -5 ? `<span class="behind">${span(-d)} behind plan</span>` : d > 5 ? `<span class="ahead">${span(d)} ahead of plan</span>` : '<span class="ahead">Level with plan</span>' : ''}</p></section>`;
+  return `<section class="x-work"><p><span><b>${span(w)}</b> worked today</span><span>of ${span(g)}</span></p><div class="w-bar"><i style="width:${Math.min(100, w / g * 100)}%"></i>${any && p > 0 && p < g ? `<em style="left:${p / g * 100}%"></em>` : ''}</div><p>${w >= g ? '<span class="ahead">Goal reached</span>' : `<span>${span(g - w)} to go</span>`}${any && w < g ? d <= -2 ? `<span class="behind">${span(-d)} behind on classes</span>` : d > 5 ? `<span class="ahead">${span(d)} ahead on classes</span>` : '<span class="ahead">Classes on plan</span>' : ''}</p></section>`;
 }
 const V = {
   now() {

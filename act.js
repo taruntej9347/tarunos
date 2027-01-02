@@ -47,6 +47,9 @@ const alsoText = s => String(s || '').split(',').filter(Boolean).map(k => actOf(
 const startNow = (kind, at, par = '') => put('activities', { id: par ? newId('p.') + '.' + par : newId('a'), kind, also: '', start_at: new Date(at).toISOString(), end_at: null, note: '' });
 async function pauseAct(kind, at = Date.now()) { const r = running(); if (!r) return startAct(kind, at); if (r.kind === kind) return; const par = pauseOf(r) || r.kind; if (kind === par) return backAct(at); await endOpen(at); await startNow(kind, at, par) }
 async function backAct(at = Date.now()) { const r = running(), par = pauseOf(r); if (!par) return; at = Math.max(at, r.s); await endOpen(at); await startNow(par, at) }
+// A short thing tapped in the middle of study pauses it, from whichever page it is tapped. Anything longer, such as cooking, still ends it.
+const SHORT = ['call', 'parents', 'wash', 'eat', 'tea', 'stretch'], isShort = k => SHORT.includes(k) || actOf(k).g === 'people';
+const tapPauses = k => { const r = running(), par = r && (pauseOf(r) || r.kind); return !!r && actOf(par).g === 'study' && (isShort(k) || (isPause(r) && k === par)) };
 async function togAlso(kind) { const r = running(); if (!r || r.kind === kind) return; const l = (r.also || '').split(',').filter(Boolean), n = l.includes(kind) ? l.filter(k => k !== kind) : [...l, kind]; await put('activities', { id: r.id, kind: r.kind, start_at: r.start_at, also: n.join(',') }) }
 // One sitting: a class and its breaks. mins counts only the time you were really in it.
 function sittings(since = 0) {
@@ -209,7 +212,7 @@ function dayMix(k) {
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.astart) { if (running()?.kind === d.astart) return; navigator.vibrate?.(20); const was = running(); await startAct(d.astart); redrawAll(); if (was?.kind === 'class' || (pauseOf(was) === 'class' && d.astart !== 'class')) window.classEnded?.(); else if (d.astart === 'eat') window.ateNow?.() }
+  if (d.astart) { if (running()?.kind === d.astart) return; navigator.vibrate?.(20); const was = running(), hold = tapPauses(d.astart); await (hold ? pauseAct : startAct)(d.astart); redrawAll(); if (hold) { if (d.astart === 'eat') window.ateNow?.() } else if (was?.kind === 'class' || (pauseOf(was) === 'class' && d.astart !== 'class')) window.classEnded?.(); else if (d.astart === 'eat') window.ateNow?.() }
   if ('astop' in d) { const was = running(); await stopAct(); redrawAll(); if (was?.kind === 'class' || pauseOf(was) === 'class') window.classEnded?.() }
   if (d.side) { navigator.vibrate?.(20); await sideTap(d.side) }
   if ('aret' in d) { navigator.vibrate?.(20); await backAct(); redrawAll() }
