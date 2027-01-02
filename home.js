@@ -30,6 +30,7 @@ function drawHome() {
     <form id="find" role="search"><input id="find-q" aria-label="Search questions" placeholder="Search questions or topics"><button aria-label="Search"><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L20 20"/></svg></button></form>${modeSw()}</div>
   ${verseHero()}
   ${dayBar(dyToday())}
+  ${bibleLine()}
   ${fuelLine()}
   ${next ? `<p class="datebar"><b>${next[1]}:</b> ${niceY(from(next[0]))}, ${dd(from(next[0]), new Date()) ? 'in ' + pl(dd(from(next[0]), new Date()), 'day') : 'today'}</p>` : ''}
   <div class="bento">

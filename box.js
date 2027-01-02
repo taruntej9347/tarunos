@@ -183,7 +183,7 @@ document.addEventListener('click', async e => {
   if ('set' in d) settings();
   if ('full' in d) { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => toast('Full screen is not available here. Add the page to your home screen instead.')) }
 });
-document.addEventListener('change', async e => { const k = e.target.dataset.tk; if (!k) return; await setKv('ticks-' + T(), { ...ticks(), [k]: e.target.checked }); setTimeout(draw, 350) });
+document.addEventListener('change', async e => { const k = e.target.dataset.tk; if (!k) return; if (k === 'bible') return BW.all(e.target.checked); await setKv('ticks-' + T(), { ...ticks(), [k]: e.target.checked }); setTimeout(draw, 350) });
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'bt') return; e.preventDefault(); const t = $('bt-t').value.trim(); if (!t) return; $('bt-t').value = '';
   await setKv('tasks', [...kv('tasks', []).filter(x => x.d >= iso(plus(new Date(), -7))), { k: newId('t'), t, d: iso(plus(new Date(), planDay)) }]); draw();
@@ -224,7 +224,7 @@ async function full() {
 async function light() {
   if (busy || document.hidden || !uid) return; if (Date.now() - lastFull > 30 * 6e4) return full(); busy = true; const c = changes, d0 = plus(new Date(), -2), was = JSON.stringify([state.activities.slice(-40), state.settings.length, kv('tasks'), ticks(), ...planKeys().map(k => kv(k, 0)), state.classes.length, state.attempts.length, state.health.at(-1)]);
   try {
-    await flush(); const day = iso(plus(new Date(), 1)), [a, h, s, cl] = await Promise.all([fetchAll('activities', q => q.gte('start_at', d0.toISOString())), fetchAll('health', q => q.gte('day', iso(d0))), sb.from('settings').select('key,value').in('key', ['tasks', 'routine', 'box', 'our', 'goals', 'act-kinds', 'overlap-ok', 'food-' + T(), 'ticks-' + T(), ...planKeys()]), fetchAll('classes', q => q.gte('day', iso(d0))), quizToday()]); if (s.error) throw s.error;
+    await flush(); const day = iso(plus(new Date(), 1)), [a, h, s, cl] = await Promise.all([fetchAll('activities', q => q.gte('start_at', d0.toISOString())), fetchAll('health', q => q.gte('day', iso(d0))), sb.from('settings').select('key,value').in('key', ['tasks', 'routine', 'box', 'our', ...(window.BW?.keys() || []), 'goals', 'act-kinds', 'overlap-ok', 'food-' + T(), 'ticks-' + T(), ...planKeys()]), fetchAll('classes', q => q.gte('day', iso(d0))), quizToday()]); if (s.error) throw s.error;
     if (c === changes) {
       state.activities = [...state.activities.filter(r => Date.parse(r.start_at) < +d0), ...a].sort((p, q) => Date.parse(p.start_at) - Date.parse(q.start_at)); state.health = [...state.health.filter(r => r.day < iso(d0)), ...h]; { const have = new Set(cl.map(r => r.id)); state.classes = [...state.classes.filter(r => r.day < iso(d0) && !have.has(r.id)), ...cl] }
       for (const r of s.data) { const i = state.settings.findIndex(x => x.key === r.key); if (i < 0) state.settings.push(r); else state.settings[i] = { ...state.settings[i], ...r } } await applyOutbox();

@@ -7,7 +7,7 @@ function draw() {
   const wait = unsent && sendError && !needsSetup ? '<p class="small soft">No internet. Everything is saved on this phone and will be sent later.</p>' : '';
   if (tab === 'day') {
     const l = dayItems(T), K = actKinds(), top = state.activities.length > 14 ? often(4) : [];
-    $('view').innerHTML = `<div class="d-top"><h1>${new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}</h1><a href="./#myday">Calendar</a></div>${wait}${needsSetup ? setupCard() + '<br>' : ''}${nowCard()}<div style="height:14px"></div>${dayBar(T)}
+    $('view').innerHTML = `<div class="d-top"><h1>${new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}</h1><a href="./#myday">Calendar</a></div>${wait}${needsSetup ? setupCard() + '<br>' : ''}${nowCard()}<div style="height:14px"></div>${dayBar(T)}${bibleLine().replace('<button class="linkb" data-go="bible">Open</button>', '<a class="linkb" href="./#bible">Open</a>')}
       ${top.length ? `<h3>Most used</h3><div class="a-tiles">${top.map(tile).join('')}</div>` : ''}${GROUPS_A.map(([g, n]) => { const a = K.filter(a => a.g === g); return a.length ? `<h3>${n}</h3><div class="a-tiles">${a.map(tile).join('')}</div>` : '' }).join('')}
       <div class="row" style="margin-top:18px"><button class="btn" data-aadd>Add a past activity</button><button class="btn" data-akinds>Edit this list</button></div>
       <section class="d-list"><div class="hd2"><h2>Today so far</h2></div>${dayMix(T)}<div class="a-list" style="margin-top:14px">${[...l].reverse().map(itemRow).join('')}</div></section>`;
@@ -34,6 +34,6 @@ async function refresh() {
 async function open_(user) { uid = user.id; $('login').hidden = true; for (const t of NEED) state[t] = await devGet(cached(t)) || []; await applyOutbox(); draw(); refresh() }
 $('user').value = window.LOGIN_EMAIL; document.documentElement.dataset.mode = local.get('mode', 'dark');
 $('login-form').onsubmit = async e => { e.preventDefault(); $('bad').textContent = ''; const { data, error } = await sb.auth.signInWithPassword({ email: window.LOGIN_EMAIL, password: $('pass').value }).catch(error => ({ error })); if (error) { $('bad').textContent = /invalid login/i.test(error.message) ? 'That passcode is not right.' : 'Could not open: ' + error.message; return } $('pass').value = ''; open_(data.user) };
-setInterval(async () => { if (+(await freshen(['act-kinds', 'box', 'our', 'overlap-ok', 'food-' + iso(new Date()), 'goals', ...planKeys()]) | await quizToday().then(() => dayMode(iso(new Date())) === 'goal')) && !document.querySelector('dialog[open]') && !document.activeElement?.matches?.('input,select,textarea')) draw() }, 30000);
+setInterval(async () => { if (+(await freshen(['act-kinds', 'box', 'our', ...(window.BW?.keys() || []), 'overlap-ok', 'food-' + iso(new Date()), 'goals', ...planKeys()]) | await quizToday().then(() => dayMode(iso(new Date())) === 'goal')) && !document.querySelector('dialog[open]') && !document.activeElement?.matches?.('input,select,textarea')) draw() }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && uid) { draw(); refresh() } });
 sb.auth.getSession().then(({ data }) => { if (data.session) open_(data.session.user); else $('login').hidden = false });

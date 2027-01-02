@@ -57,10 +57,11 @@ function planItems() {
   l.push({ k: 'quiz', t: weak ? '10-question quiz, starting with ' + topicName(weak.k) : '10-question mixed quiz', s: weak ? `Your accuracy there is ${weak.acc}%` : 'From every subject, to see where you stand', m: 20, quiz: 1, b: 'Start' });
   l.push({ k: 'news', t: "Read today's newspapers", s: 'The Hindu and The Indian Express', m: 90, go: 'news', b: 'Open' });
   l.push({ k: 'mains', t: 'Write one Mains answer', s: cur ? cur.paper + ', 150 words' : '150 words', m: 15, go: 'mains', b: 'Open' });
+  const bib = window.BW?.item(); if (bib) l.splice(new Date().getHours() < 10 ? 0 : 1, 0, bib);
   if (sleepPlan()?.short) l.sort((a, b) => (b.k === 'rev') - (a.k === 'rev'));
   return l.concat(kv('tasks', []).filter(x => x.d === iso(new Date())).map(x => ({ k: x.k, t: x.t, s: 'Added by you', m: x.m || 30, own: 1 })));
 }
-const ticks = () => kv('ticks-' + iso(new Date()), {});
+const ticks = () => { const t = kv('ticks-' + iso(new Date()), {}); return window.BW ? { ...t, bible: BW.done() } : t };
 const planRows = l => { const t = ticks(); return `<div class="todo">${l.map(x => `<div class="${t[x.k] ? 'done' : ''}"><label><input type="checkbox" data-tick="${esc(x.k)}" ${t[x.k] ? 'checked' : ''}><span><b>${esc(x.t)}</b><br><span class="soft small">${esc(x.s)}, ${x.m} min</span></span></label>${x.b ? `<button class="btn" ${x.quiz ? 'data-weak="1"' : `data-go="${x.go}"`}>${x.b}</button>` : ''}${x.own ? `<button class="btn" data-untask="${esc(x.k)}">Remove</button>` : ''}</div>`).join('')}</div>` };
 function weakQuiz() {
   const w = weakest().map(x => x.k), rank = q => { const i = w.indexOf(q.subject + '/' + q.topic); return i < 0 ? 999 : i }, last = lastAnswers();

@@ -1,5 +1,5 @@
 // The shell: signing in, moving between pages, and every button that is not part of the quiz.
-const GROUPS = { syllabus: [['syllabus', 'Topics'], ['map', 'Map']], prelims: [['practice', 'Practice'], ['years', 'Year papers'], ['mock', 'Mock test'], ['mistakes', 'Mistakes']], stats: [['kpi', 'Progress'], ['pace', 'Pace'], ['ready', 'Readiness'], ['analysis', 'Quiz'], ['day', 'Phone time'], ['week', 'Weekly report']], tools: [['calc', 'Prelims calculator'], ['stand', 'Where would I stand?'], ['cadre', 'Cadre simulation']], plan: [['myday', 'My day'], ['plan', "Today's plan"], ['our', 'Our Day']], health: [['health', 'Sleep and steps'], ['fuel', 'Fuel today'], ['cook', 'What can I cook?'], ['fweek', 'Week and shopping'], ['ftarget', 'My target']], money: [['money', 'Overview'], ['mlist', 'Entries'], ['mplan', 'Budgets and goals'], ['myear', 'The year'], ['macc', 'Accounts']], register: [['reg', 'Overview'], ['explorer', 'Explorer'], ['stages', 'Exam stages'], ['repeats', 'Repeat rankers']] };
+const GROUPS = { syllabus: [['syllabus', 'Topics'], ['map', 'Map']], prelims: [['practice', 'Practice'], ['years', 'Year papers'], ['mock', 'Mock test'], ['mistakes', 'Mistakes']], stats: [['kpi', 'Progress'], ['pace', 'Pace'], ['ready', 'Readiness'], ['analysis', 'Quiz'], ['day', 'Phone time'], ['week', 'Weekly report']], tools: [['calc', 'Prelims calculator'], ['stand', 'Where would I stand?'], ['cadre', 'Cadre simulation']], bible: [['bible', 'Today'], ['broad', 'Road map'], ['btime', 'Then and now'], ['verse', 'Daily verse']], plan: [['myday', 'My day'], ['plan', "Today's plan"], ['our', 'Our Day']], health: [['health', 'Sleep and steps'], ['fuel', 'Fuel today'], ['cook', 'What can I cook?'], ['fweek', 'Week and shopping'], ['ftarget', 'My target']], money: [['money', 'Overview'], ['mlist', 'Entries'], ['mplan', 'Budgets and goals'], ['myear', 'The year'], ['macc', 'Accounts']], register: [['reg', 'Overview'], ['explorer', 'Explorer'], ['stages', 'Exam stages'], ['repeats', 'Repeat rankers']] };
 const SECTIONS = ['login', 'home', 'years', 'practice', 'quiz', 'result', 'analysis', 'page'];
 const groupOf = v => v === 'dayplan' ? 'plan' : ['quiz', 'result'].includes(v) ? 'prelims' : Object.keys(GROUPS).find(g => GROUPS[g].some(x => x[0] === v)) || v;
 let now = 'login', paceRO;
@@ -29,7 +29,7 @@ addEventListener('popstate', e => {
 });
 function drawPage() {
   paceRO?.disconnect(); $('page').innerHTML = VIEW[now]();
-  if (now === 'pace') { paceRO = new ResizeObserver(drawPace); paceRO.observe($('pace-svg')) } if (now === 'cadre') mountCadre(); if (now === 'map') mapMount(); if (['myday'].includes(now)) calScroll(); if (now === 'dayplan') plannerScroll();
+  if (now === 'pace') { paceRO = new ResizeObserver(drawPace); paceRO.observe($('pace-svg')) } if (now === 'cadre') mountCadre(); if (now === 'map') mapMount(); bibleMount(); if (['myday'].includes(now)) calScroll(); if (now === 'dayplan') plannerScroll();
 }
 function drawGoal() { const n = streak(); const say = n ? `${pl(n, 'day')} in a row. Study today to keep it going.` : 'Study today to start a streak.'; $('goal').title = say; $('goal').setAttribute('role', 'img'); $('goal').setAttribute('aria-label', say); $('goal').innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 5.500 5.500 5.500 11a5.500 5.500 0 0 1-11 0c0-2 1-3.500 2-4.500.5 1.500 1.500 2 2 2C10 8.500 10.500 5.500 12 3z"/></svg><b>${n}</b>` }
 function drawPace() {
@@ -88,7 +88,7 @@ function startMock(since) {
 }
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset;
-  if (d.tick) { setIn('ticks-' + iso(new Date()), d.tick, t.checked); now === 'home' ? drawHome() : drawPage(); document.querySelector(`#${now === 'home' ? 'home' : 'page'} [data-tick="${CSS.escape(d.tick)}"]`)?.focus({ preventScroll: true }) }
+  if (d.tick === 'bible') BW.all(t.checked); else if (d.tick) { setIn('ticks-' + iso(new Date()), d.tick, t.checked); now === 'home' ? drawHome() : drawPage(); document.querySelector(`#${now === 'home' ? 'home' : 'page'} [data-tick="${CSS.escape(d.tick)}"]`)?.focus({ preventScroll: true }) }
   else if (d.routine) { setIn('routine-' + iso(new Date()), d.routine, t.checked); drawPage(); document.querySelector(`[data-routine="${d.routine}"]`)?.focus({ preventScroll: true }) }
   else if (d.topic) setIn('topics', d.topic, t.checked);
   else if (d.news) setIn('news', d.news, { ...kv('news', {})[d.news], on: t.checked }); else if (d.newsnote) setIn('news', d.newsnote, { ...kv('news', {})[d.newsnote], note: t.value.trim() });
@@ -126,13 +126,13 @@ document.addEventListener('submit', e => {
 
 // ---------- staying in step with the Tarun Box and the phone ----------
 // Pages with something half typed in them are left alone; they are fresh again the next time you open them.
-const LIVEPAGES = ['home', 'myday', 'our', 'dayplan', 'fuel', 'fweek', 'money'], T0 = () => iso(new Date());
+const LIVEPAGES = ['bible', 'broad', 'home', 'myday', 'our', 'dayplan', 'fuel', 'fweek', 'money'], T0 = () => iso(new Date());
 const calmNow = () => !DG && !document.querySelector('dialog[open]') && !document.activeElement?.matches?.('input:not([type=checkbox]),textarea,select');
 let lastLoad = 0;
 async function stayFresh() {
   if (!started || !uid || document.hidden || !lastLoad) return;
   if (Date.now() - lastLoad > 20 * 6e4 && now !== 'quiz' && !unsent) { lastLoad = Date.now(); try { await loadLive(); fromState() } catch { return } if (LIVEPAGES.includes(now) && calmNow()) refreshUI(); return }
-  const diff = await freshen(['tasks', 'routine', 'box', 'act-kinds', 'goals', 'fuel', 'fuel-have', 'weights', 'overlap-ok', 'missed-ok', 'our', 'ticks-' + T0(), 'food-' + T0(), ...planKeys()]); if (!diff || now === 'quiz') return;
+  const diff = await freshen(['tasks', 'routine', 'box', 'act-kinds', 'goals', 'fuel', 'fuel-have', 'weights', 'overlap-ok', 'missed-ok', 'our', ...BW.keys(), 'ticks-' + T0(), 'food-' + T0(), ...planKeys()]); if (!diff || now === 'quiz') return;
   if (LIVEPAGES.includes(now) && calmNow()) refreshUI(); else if (now === 'log') drawTimed();
 }
 setInterval(stayFresh, 30000); document.addEventListener('visibilitychange', () => { if (!document.hidden) stayFresh() });
