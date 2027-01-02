@@ -2,9 +2,10 @@ name: Current affairs
 on:
   schedule:
     - cron: "10 0,3,7,11,15 * * *"   # 5:40 am, 8:40 am, 12:40 pm, 4:40 pm and 8:40 pm in India
+    - cron: "40 19 * * *"              # 1:10 am in India, before the nightly questions are written
   workflow_dispatch:                  # adds a "Run workflow" button
   push:
-    paths: ["news.py", ".github/workflows/news.yml"]
+    paths: ["news.py", "tools/subject.py", ".github/workflows/news.yml"]
 permissions:
   contents: write
 concurrency: news
@@ -15,11 +16,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 news.py
+      - run: python3 tools/subject.py      # which subject is studied now
       - name: Save the headlines
         run: |
           git config user.name "Tarun OS news"
           git config user.email "news@tarun-os.invalid"
-          git add news
+          git add news qz/now.json
           git diff --cached --quiet && exit 0
           git commit -m "Current affairs update"
           for i in 1 2 3; do git push && exit 0; git pull --rebase; done
